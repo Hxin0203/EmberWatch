@@ -1,0 +1,214 @@
+{
+  "pixelsPerWorldUnit": 32,
+  "cellWorldUnits": 2,
+  "outputSize": 128,
+  "atlasColumns": 4,
+  "atlasRows": 2,
+  "groups": {
+    "materials": {
+      "folder": "textures",
+      "alpha": false,
+      "prompt": "Generate a 1024x1024 orthographic game-engine albedo atlas, exactly four columns and two rows, each cell filled edge-to-edge. Top row left to right: quiet grey-green moss lawn with tiny grass tufts; ochre-brown dirt with pebbles; warm grey worn cobblestone; muted turquoise water with fine ripples. Bottom row: weathered honey-brown wooden planks and knots; overlapping blue-grey slate roof shingles; ash-grey stone masonry blocks; pale warm linen tent canvas. Original handcrafted pixel fantasy RPG material design. Uniform diffuse lighting and high-frequency details, no shadows, vignettes, borders, text, objects or gaps.",
+      "assets": [
+        {
+          "name": "ground_grass",
+          "cell": 0,
+          "roughness": 0.92,
+          "relief": 0.68
+        },
+        {
+          "name": "ground_dirt",
+          "cell": 1,
+          "roughness": 0.89,
+          "relief": 0.72
+        },
+        {
+          "name": "ground_cobble",
+          "cell": 2,
+          "roughness": 0.82,
+          "relief": 1.1
+        },
+        {
+          "name": "water_stream",
+          "cell": 3,
+          "roughness": 0.24,
+          "relief": 0.28
+        },
+        {
+          "name": "wall_wood_stone",
+          "cell": 4,
+          "roughness": 0.82,
+          "relief": 0.8
+        },
+        {
+          "name": "roof_slate",
+          "cell": 5,
+          "roughness": 0.7,
+          "relief": 0.97
+        },
+        {
+          "name": "stone_masonry",
+          "cell": 6,
+          "roughness": 0.85,
+          "relief": 1.12
+        },
+        {
+          "name": "tent_canvas",
+          "cell": 7,
+          "roughness": 0.97,
+          "relief": 0.28
+        }
+      ]
+    },
+    "sprites": {
+      "folder": "sprites",
+      "alpha": true,
+      "prompt": "Generate a square 1024x1024 transparent atlas of original production pixel sprites. Exactly four columns by two rows, a single fully isolated and generously padded sprite per cell, no labels, floor or grid. Consistent three-quarter top-down camera, scarlet hooded forest watchkeeper with small brown boots, leather belt and bright brass lantern. Top row: front idle, back idle, right profile idle, right profile mid-stride. Bottom row: front walking, back walking, one broad triangular pine needle canopy tier, one gold orange hearth flame without fuel. Same hero costume and scale throughout. Pixel cluster detailing, non-blurry hard edges and grey-pine forest palette. For providers without alpha use a pure solid magenta background.",
+      "assets": [
+        {
+          "name": "hero_south",
+          "cell": 0,
+          "visibleHeight": 69,
+          "roughness": 0.89,
+          "relief": 0.48
+        },
+        {
+          "name": "hero_north",
+          "cell": 1,
+          "visibleHeight": 69,
+          "roughness": 0.89,
+          "relief": 0.48
+        },
+        {
+          "name": "hero_side",
+          "cell": 2,
+          "visibleHeight": 69,
+          "roughness": 0.89,
+          "relief": 0.48
+        },
+        {
+          "name": "hero_side_walk",
+          "cell": 3,
+          "visibleHeight": 69,
+          "roughness": 0.89,
+          "relief": 0.48
+        },
+        {
+          "name": "hero_south_walk",
+          "cell": 4,
+          "visibleHeight": 69,
+          "roughness": 0.89,
+          "relief": 0.48
+        },
+        {
+          "name": "hero_north_walk",
+          "cell": 5,
+          "visibleHeight": 69,
+          "roughness": 0.89,
+          "relief": 0.48
+        },
+        {
+          "name": "pine_foliage",
+          "cell": 6,
+          "visibleHeight": 90,
+          "roughness": 0.89,
+          "relief": 0.48
+        },
+        {
+          "name": "hearth_flame",
+          "cell": 7,
+          "visibleHeight": 104,
+          "roughness": 0.65,
+          "relief": 0.48
+        }
+      ]
+    },
+    "metalwork": {
+      "folder": "textures",
+      "alpha": false,
+      "atlasColumns": 2,
+      "atlasRows": 1,
+      "prompt": "A square orthographic material atlas divided into two equal vertical panels. Left: cool medium-dark grey hand-hammered wrought iron with subtle tool marks. Right: warm honey-ochre burnished brass with restrained scuffs. Both are seamless pixel-art albedo swatches under even diffuse light. No frames, rivets, seams or typography.",
+      "assets": [
+        {
+          "name": "wrought_iron",
+          "cell": 0,
+          "roughness": 0.65,
+          "relief": 0.64
+        },
+        {
+          "name": "burnished_brass",
+          "cell": 1,
+          "roughness": 0.48,
+          "relief": 0.48
+        }
+      ]
+    }
+  },
+  "palette": [
+    "#172028",
+    "#252a2e",
+    "#323438",
+    "#414147",
+    "#525157",
+    "#626269",
+    "#74737a",
+    "#87888b",
+    "#9a9996",
+    "#b0ada3",
+    "#c7bdad",
+    "#d6cdb8",
+    "#eee2c5",
+    "#192c29",
+    "#25392f",
+    "#314535",
+    "#405340",
+    "#526147",
+    "#626e4e",
+    "#77815b",
+    "#8c976d",
+    "#a8b386",
+    "#c1c699",
+    "#19353b",
+    "#28464a",
+    "#365b59",
+    "#49716b",
+    "#668e82",
+    "#89aa96",
+    "#acc6aa",
+    "#243843",
+    "#324553",
+    "#415665",
+    "#526775",
+    "#657e89",
+    "#7c959a",
+    "#9bafa8",
+    "#342d2c",
+    "#493a32",
+    "#594336",
+    "#6b503d",
+    "#7b5c44",
+    "#8d6d50",
+    "#a1815f",
+    "#b69572",
+    "#c7a888",
+    "#dbbf9a",
+    "#39272c",
+    "#582e36",
+    "#733d3d",
+    "#924644",
+    "#ac5149",
+    "#c16451",
+    "#d97a59",
+    "#f0905e",
+    "#6c4c2e",
+    "#926839",
+    "#b88340",
+    "#d19848",
+    "#e8ad53",
+    "#faca65",
+    "#ffdd88",
+    "#fff1b4",
+    "#fff5d7"
+  ]
+}

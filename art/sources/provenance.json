@@ -1,0 +1,22 @@
+{
+  "provider": "OpenAI built-in image generation (image_gen.imagegen)",
+  "model": null,
+  "notes": "All source PNGs were generated with the built-in OpenAI image tool. No model version was exposed. Hashes are for the original unmodified outputs.",
+  "files": {
+    "materials.png": {
+      "width": 1254,
+      "height": 1254,
+      "sha256": "77e0635802c8cc5d7d56ecf13ca257f190fcfbfe18b90017bf5017e4e7c85a76"
+    },
+    "sprites.png": {
+      "width": 1254,
+      "height": 1254,
+      "sha256": "39e306f50c129a90d8315600123e011fbce7a62b2d77de4f80d982439ba3cd43"
+    },
+    "metalwork.png": {
+      "width": 1254,
+      "height": 1254,
+      "sha256": "c3efeea164ccec4648892d5181cb5ab60c54ddc86af8a3cc82b66fa3f7daba23"
+    }
+  }
+}

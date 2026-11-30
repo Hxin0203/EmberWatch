@@ -1,0 +1,58 @@
+[hidden] { display: none !important; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.commands { display: flex; align-items: center; gap: 16px; }
+#build-toggle, #workshop {
+  background: #192522ef;
+  border: 1px solid #b99b6f99;
+  box-shadow: 0 4px 18px #101b1980, inset 0 1px #e7d5ab12;
+  pointer-events: auto;
+}
+#build-toggle { display: flex; gap: 9px; align-items: center; padding: 8px 12px; font: 600 14px SimSun, serif; letter-spacing: .12em; }
+#build-toggle kbd, .workshop-foot kbd { font: 10px monospace; padding: 2px 4px; border: 1px solid #bbab8680; }
+#build-toggle[aria-expanded=true] { border-color: #d3af78; color: #f5d9a3; }
+#build-toggle:hover, .blueprints button:hover { background: #384439; }
+#workshop {
+  position: absolute; bottom: 0; left: 50%; transform: translateX(-50%);
+  width: min(410px, 53vw); padding: 10px 12px 6px;
+}
+.workshop-head, .workshop-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.workshop-head { padding: 0 1px 8px; }
+#plan-title { font: 600 13px SimSun, serif; color: #efdbb1; }
+#placement { font: 10px/1.35 "Microsoft YaHei", sans-serif; color: #c8c8b8; }
+#placement[data-valid=true] { color: #b8d6aa; }
+#placement[data-valid=false] { color: #f2ada0; }
+.blueprints { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.blueprints button {
+  display: grid; justify-items: center; position: relative; gap: 2px; padding: 3px 1px 5px;
+  border: 1px solid #85896a58; background: #15201e; color: #d8d1bd; font-size: 11px;
+}
+.blueprints button[aria-pressed=true] { background: #444a37; border-color: #ddb77a; color: #fae5bd; }
+.blueprints kbd { position: absolute; left: 4px; top: 3px; font: 9px monospace; opacity: .68; }
+.blueprints canvas { display: block; width: 48px; height: 30px; image-rendering: pixelated; }
+.workshop-foot { color: #c0c2b0; font-size: 10px; padding-top: 5px; }
+.workshop-foot button { border: 0; background: transparent; font-size: 10px; padding: 3px 0 3px 6px; color: #e7cba1; }
+.workshop-foot button:disabled { opacity: .42; }
+body.building .dial, body.building .keys { display: none; }
+body.building #field { cursor: crosshair; }
+@media (max-width: 790px) {
+  footer { flex-wrap: wrap; gap: 8px; }
+  .commands { margin-left: auto; }
+  #workshop { bottom: 48px; width: min(410px, 94vw); }
+  body.building .pad { bottom: 211px; }
+}
+@media (max-width: 560px) {
+  footer { bottom: max(14px, env(safe-area-inset-bottom)); }
+  .info { max-width: 44%; }
+  .dial { order: 3; flex: 1 0 100%; display: flex; align-items: center; justify-content: space-between; padding: 3px 8px; }
+  .dial small { margin: 0; }
+  .dial button { min-height: 31px; }
+  #build-toggle { padding: 8px; }
+  #workshop { bottom: 60px; }
+  .pad { bottom: 118px; }
+  .map { pointer-events: none; }
+}
+@media (max-height: 530px) and (min-width: 561px) {
+  .map { width: 90px; }
+  footer { bottom: 10px; }
+  .pad { bottom: 73px; }
+}

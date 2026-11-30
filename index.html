@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#182522">
+  <title>烬灯守望 · 灰松前哨</title>
+  <link rel="icon" href="data:,">
+</head>
+<body>
+  <main id="field" aria-label="灰松前哨探索场景"></main>
+  <div class="vignette"></div>
+  <header>
+    <div class="brand"><span class="seal"><i></i></span><div><small>EMBERWATCH</small><h1>烬灯守望</h1></div></div>
+    <div class="tools">
+      <button id="sound" title="切换音效" aria-label="开启音效" aria-pressed="false">♫</button>
+      <button id="pause" title="暂停（Esc）" aria-label="暂停">Ⅱ</button>
+    </div>
+  </header>
+  <aside class="map">
+    <div class="maphead"><b>前哨地形</b><span>N ↑</span></div>
+    <canvas id="map" width="170" height="112" aria-label="前哨地形与建筑，金色圆点为英雄"></canvas><div class="coords" id="coords"></div>
+  </aside>
+  <footer>
+    <div class="info"><small>GREYPINE OUTPOST</small><h2 id="location">灰松前哨</h2><p><span class="live"></span><span id="activity">守灯人巡行中</span></p></div>
+    <div class="dial"><small>天光观测</small><div id="phases"><button data-phase="0">☀　白昼</button><button data-phase="1">◒　黄昏</button><button data-phase="2">☾　黑夜</button></div></div>
+    <div class="commands"><div class="keys"><span><kbd>WASD</kbd> 移动</span><span><kbd>T</kbd> 天光</span></div>
+      <button id="build-toggle" aria-expanded="false" aria-controls="workshop"><kbd>B</kbd><span>营造</span></button>
+    </div>
+    <section id="workshop" hidden aria-label="营造栏">
+      <div class="workshop-head"><b id="plan-title"></b><output id="placement"></output></div>
+      <div class="blueprints" role="group" aria-label="选择建筑"></div>
+      <div class="workshop-foot"><span id="build-help"></span><button id="dismantle" disabled title="拆除悬停格建筑（X）"><kbd>X</kbd> 拆除</button></div>
+    </section>
+  </footer>
+  <div class="pad" aria-label="移动方向"><button data-key="w" aria-label="向北">▲</button><button data-key="a" aria-label="向西">◀</button><button data-key="s" aria-label="向南">▼</button><button data-key="d" aria-label="向东">▶</button></div>
+  <div id="announcement" aria-live="polite" class="sr-only"></div>
+  <dialog id="rest"><small>EMBERWATCH</small><h2>巡行暂停</h2><button id="resume">继续巡行</button></dialog>
+  <script type="module" src="/src/main.ts"></script>
+</body></html>

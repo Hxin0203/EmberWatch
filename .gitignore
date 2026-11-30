@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.playwright-cli/
+.env
+.env.*
+art/.generation-*/
+/output/*
+!/output/playwright/
+/output/playwright/*
+!/output/playwright/verify_*.png
