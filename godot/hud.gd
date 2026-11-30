@@ -191,7 +191,7 @@ func update_ui(state, selected: int, candidate: String, paused: bool, in_menu: b
 		build_buttons[i].set_pressed_no_signal(selected == i and usable)
 	advance_button.visible = state.phase in [STATE.Phase.DAY,STATE.Phase.DUSK,STATE.Phase.BUILD]
 	advance_button.text = "F  点燃夜烽" if state.phase == STATE.Phase.BUILD else "F  提前归巢"
-	foot.text = "WASD 移动    E 采集 / 入库    Shift 冲刺    空格 / 左键 攻击    Esc 暂停"
+	foot.text = "WASD 移动    E 采集 / 入库    Shift 冲刺    空格 / 左键 攻击    V 切换镜头    Esc 暂停"
 	if state.phase == STATE.Phase.NIGHT:
 		foot.text += "     已击退 %d" % state.kills
 	if selected >= 0 and usable:

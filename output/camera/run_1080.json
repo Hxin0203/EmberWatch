@@ -1,0 +1,121 @@
+{
+	"enemy_xz": [
+		[
+			-0.0884757190942764,
+			-2.79397630691528
+		],
+		[
+			0.0,
+			-2.73332595825195
+		],
+		[
+			0.379134684801102,
+			-11.9727325439453
+		],
+		[
+			1.07165193557739,
+			-16.9207458496094
+		],
+		[
+			-1.3838963508606,
+			-21.8509407043457
+		]
+	],
+	"failures": [],
+	"gpu": "NVIDIA GeForce RTX 4060",
+	"hero_xz": [
+		3.79999995231628,
+		-2.79999995231628
+	],
+	"night_ticks": 468,
+	"obstruction": {
+		"boss": {
+			"tree_faded": true,
+			"tree_restored": true
+		},
+		"brute": {
+			"tree_faded": true,
+			"tree_restored": true
+		},
+		"pine": {
+			"actor_xz": [
+				9.46346187591553,
+				11.0239400863647
+			],
+			"faded_pieces": 5
+		},
+		"tower": {
+			"actor_xz": [
+				-6.86408424377441,
+				-5.22152900695801
+			],
+			"faded_pieces": 65
+		}
+	},
+	"performance": {
+		"draw_calls_last_frame": 1891,
+		"fps_mean": 432.2,
+		"frame_p50_ms": 2.24,
+		"frame_p95_ms": 2.89,
+		"frames": 1297,
+		"vsync_mode": 0
+	},
+	"presets": [
+		{
+			"degrees": 49.9999995334873,
+			"enemies_in_frustum": 4,
+			"ground_depth_m": 15.14,
+			"hero_px": [
+				904,
+				553,
+				109,
+				190
+			],
+			"tower_px": [
+				374,
+				116,
+				300,
+				360
+			]
+		},
+		{
+			"degrees": 42.0000013092771,
+			"enemies_in_frustum": 5,
+			"ground_depth_m": 17.89,
+			"hero_px": [
+				903,
+				528,
+				109,
+				188
+			],
+			"tower_px": [
+				389,
+				140,
+				289,
+				350
+			]
+		},
+		{
+			"degrees": 35.0000009790132,
+			"enemies_in_frustum": 5,
+			"ground_depth_m": 21.89,
+			"hero_px": [
+				903,
+				506,
+				110,
+				182
+			],
+			"tower_px": [
+				401,
+				166,
+				279,
+				338
+			]
+		}
+	],
+	"renderer": "gl_compatibility",
+	"resolution": [
+		1920,
+		1080
+	]
+}

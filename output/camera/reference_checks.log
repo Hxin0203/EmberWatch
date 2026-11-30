@@ -1,0 +1,50 @@
+Seven-night simulation, damage and aura boundaries
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Chapter strategy completed with 210 core health and 116 kills.
+Emberwatch gameplay assertions: 0 failure(s).
+
+Game viewport input, 3 camera angles, coverage, interaction and audio / 1080p
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 610.62 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 4060
+
+42 deg / (1920, 1080) / target (2, -2) / placed (2, -2)
+35 deg / (1920, 1080) / target (2, -2) / placed (2, -2)
+50 deg / (1920, 1080) / target (2, -2) / placed (2, -2)
+Camera placement assertions: 0 failure(s).
+
+Native window: projection, night combat and occlusion / 1080p
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 610.62 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 4060
+
+Camera review (1920, 1080) / failures 0 / { "frames": 998, "fps_mean": 332.5, "frame_p50_ms": 2.81, "frame_p95_ms": 4.41, "draw_calls_last_frame": 1893, "vsync_mode": 0 }
+
+Same seed and actor positions, camera bounds and occlusion assertions match the saved reference frames. PNG readbacks validated.
+{"draw_calls_last_frame": 1893, "fps_mean": 332.5, "frame_p50_ms": 2.81, "frame_p95_ms": 4.41, "frames": 998, "vsync_mode": 0}
+
+Game viewport input, 3 camera angles, coverage, interaction and audio / 1440p
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 610.62 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 4060
+
+42 deg / (2560, 1440) / target (2, -2) / placed (2, -2)
+35 deg / (2560, 1440) / target (2, -2) / placed (2, -2)
+50 deg / (2560, 1440) / target (2, -2) / placed (2, -2)
+Camera placement assertions: 0 failure(s).
+
+Native window: projection, night combat and occlusion / 1440p
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 610.62 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 4060
+
+Camera review (2560, 1440) / failures 0 / { "frames": 874, "fps_mean": 291.2, "frame_p50_ms": 3.08, "frame_p95_ms": 5.58, "draw_calls_last_frame": 1886, "vsync_mode": 0 }
+
+Same seed and actor positions, camera bounds and occlusion assertions match the saved reference frames. PNG readbacks validated.
+{"draw_calls_last_frame": 1886, "fps_mean": 291.2, "frame_p50_ms": 3.08, "frame_p95_ms": 5.58, "frames": 874, "vsync_mode": 0}
+
+Windows x86-64 release, embedded pack, from an independent working directory
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Release pack: default B camera, coverage, arrow radii, interaction shader and both Ogg streams: [true, true, true, true, true, true, true]
+Standalone EXE / --quit-after 90 / exit 0
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 610.62 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 4060
+Emberwatch-CameraReview.exe: 110071648 bytes / SHA-256 1f4b21db5cc052be22930f3bd9e1c861837e014092648d26578f398cb4ecf04d

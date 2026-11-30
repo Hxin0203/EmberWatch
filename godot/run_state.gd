@@ -457,9 +457,13 @@ func night_tick(dt: float) -> void:
 			begin_day()
 			notice.emit("第 %d 日　工事已修复，新的道路暴露在晨光下" % day)
 
+func building_radius(kind: int, level: int = 1) -> float:
+	var radius := float(CONFIG.data.buildings[kind].range)
+	return radius + 1.0 if radius > 0.0 and level > 1 else radius
+
 func fire(b: Dictionary) -> void:
 	var spec: Dictionary = CONFIG.data.buildings[b.kind]
-	var limit := float(spec.range) + (1.0 if b.level > 1 else 0.0)
+	var limit := building_radius(b.kind, b.level)
 	var enemy: Dictionary = {}
 	for target: Dictionary in enemies:
 		var dist: float = b.pos.distance_to(target.pos)
@@ -470,7 +474,7 @@ func fire(b: Dictionary) -> void:
 		return
 	var speed := 1.0
 	for other: Dictionary in buildings.values():
-		if other.kind == 4 and other.hp > 0 and b.pos.distance_to(other.pos) < 8.0 + other.level:
+		if other.kind == 4 and other.hp > 0 and b.pos.distance_to(other.pos) < building_radius(other.kind, other.level):
 			speed = maxf(speed, 1.25 + 0.12 * other.level)
 	b.cooldown = float(spec.rate) / speed
 	var damage := float(spec.damage) * (1.45 if b.level > 1 else 1.0)

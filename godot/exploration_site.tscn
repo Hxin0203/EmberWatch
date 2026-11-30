@@ -1,0 +1,20 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://exploration_site.gd" id="1"]
+[ext_resource type="Shader" path="res://assets/shaders/interactable_outline.gdshader" id="2"]
+
+[sub_resource type="ShaderMaterial" id="FocusInk"]
+shader = ExtResource("2")
+shader_parameter/color = Color(0.98, 0.79, 0.44, 1)
+shader_parameter/size = 1.09
+
+[node name="ExplorationSite" type="Node3D"]
+script = ExtResource("1")
+focus_material = SubResource("FocusInk")
+
+[node name="Marker" type="Label3D" parent="."]
+position = Vector3(0, 1.47, 0)
+billboard = 1
+pixel_size = 0.008
+font_size = 44
+outline_size = 12

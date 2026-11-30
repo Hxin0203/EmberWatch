@@ -20,7 +20,7 @@
     {"name": "哨兵箭塔", "wood": 4, "stone": 2, "span": 2, "hp": 95, "range": 10, "rate": 0.7, "damage": 18, "role": "远程 · 破甲"},
     {"name": "炽焰塔", "wood": 3, "stone": 4, "span": 2, "hp": 95, "range": 8.8, "rate": 1.5, "damage": 23, "role": "范围 · 持续燃烧"},
     {"name": "守卫兵营", "wood": 5, "stone": 3, "span": 2, "hp": 120, "range": 5.5, "rate": 0.85, "damage": 24, "role": "近战截击 · 短暂减速"},
-    {"name": "共鸣方尖碑", "wood": 2, "stone": 5, "span": 1, "hp": 85, "range": 8, "rate": 0, "damage": 0, "role": "提高附近塔的攻速"},
+    {"name": "共鸣方尖碑", "wood": 2, "stone": 5, "span": 1, "hp": 85, "range": 9, "rate": 0, "damage": 0, "role": "提高附近塔的攻速"},
     {"name": "灰烬陷阱", "wood": 2, "stone": 2, "span": 1, "hp": 55, "range": 1.8, "rate": 3.2, "damage": 34, "role": "爆炸 · 范围减速"}
   ]
 }

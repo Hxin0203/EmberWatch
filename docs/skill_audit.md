@@ -1,0 +1,15 @@
+# 视觉样板可用的制作工具说明
+
+2026-11-30 对照了任务书点名的七个仓库、每个仓库至少一个实际 SKILL.md，以及本机已经安装的对应入口。表中日期为该文件最近一次提交的 UTC 日期。已有对应安装，本轮新增安装数为 0。
+
+| 来源与已核对入口 | 最近更新 | 授权记录 | 在本项目的用途与重叠 |
+|---|---|---|---|
+| guangyuspace/codex-gamestudio-skill · [gamestudio](https://github.com/guangyuspace/codex-gamestudio-skill/blob/42838f2a4df97f77104a4c7a9561a4f6c9160621/SKILL.md) | 2026-08-10 | [MIT](https://github.com/guangyuspace/codex-gamestudio-skill/blob/42838f2a4df97f77104a4c7a9561a4f6c9160621/LICENSE)，另有 [来源说明](https://github.com/guangyuspace/codex-gamestudio-skill/blob/42838f2a4df97f77104a4c7a9561a4f6c9160621/NOTICE.md) | 全局制作与交接。和下方两套总制作流程重叠，本轮以用户的 A/B 停点排期 |
+| setcodes/gamedev-skills · [blender-game-assets](https://github.com/setcodes/gamedev-skills/blob/096c224aa498a789fa99d476583029fcb9f538e1/skills/blender-game-assets/SKILL.md) | 2026-10-20 | [MIT](https://github.com/setcodes/gamedev-skills/blob/096c224aa498a789fa99d476583029fcb9f538e1/LICENSE) | 回导、拓扑、蒙皮、纹理与镜头下的剪影检查。本项目以 Blender 原稿和 GLB 为交付格式。实时操作所需的 Blender Lab 服务与本轮使用的后台 Blender CLI 是两个入口 |
+| pbzona/godot-skills · [godot-3d-gameplay](https://github.com/pbzona/godot-skills/blob/0ad8f3c58d54580a57a1a6de3cd345a1d9376e3d/skills/godot-3d-gameplay/SKILL.md) | 2026-07-21 | [MIT](https://github.com/pbzona/godot-skills/blob/0ad8f3c58d54580a57a1a6de3cd345a1d9376e3d/LICENSE) | Godot 4 相机、角色变换、3D 物理检查。当前前哨将坐标交给已有的独立模拟 |
+| criticaldeveloper/codex-game-studio · [asset-spec](https://github.com/criticaldeveloper/codex-game-studio/blob/1452f7a7240db07cd3cb9decda062da54d3d3438/.codex/skills/asset-spec/SKILL.md) | 2026-05-01 | [MIT](https://github.com/criticaldeveloper/codex-game-studio/blob/1452f7a7240db07cd3cb9decda062da54d3d3438/LICENSE) | 把美术规范拆到逐资产设计与提示词；保留一份角色制作单即可。库内的大型制作流程与 gamestudio 有重复 |
+| MarcoPaoletta/godot-game-dev-skill · [game-dev](https://github.com/MarcoPaoletta/godot-game-dev-skill/blob/07f155a262cae9290e43cd68caa9b07c5af9acea/game-dev/SKILL.md) | 2026-10-31 | 仓库根目录与已查 README 未列单独许可证 | 涵盖整套 Godot 场景、编辑器操作与手感。其编辑器/MCP 流程与已有 Godot CLI 验收部分重叠。仅评估本机安装的说明 |
+| lpf513/gameSkills · [game-performance](https://github.com/lpf513/gameSkills/blob/075f2415c66848fca020c58872d4c1c7859ad597/game-performance/SKILL.md) | 2026-07-30 | [README 声明 MIT](https://github.com/lpf513/gameSkills/blob/075f2415c66848fca020c58872d4c1c7859ad597/README.md)，该版本根目录未见其提到的 LICENSE 文件 | CPU/GPU 帧时与 draw calls；用于确定角色加入后的同场景复测指标。数值平衡条目留给后续玩法阶段 |
+| StanislavSmetaninSSM/godot-game-production-skill · [godot-game-production](https://github.com/StanislavSmetaninSSM/godot-game-production-skill/blob/ff466f57d4423e690dca5426f99efa26f3357fbc/godot-game-production/SKILL.md) | 2026-11-18 | [Unlicense](https://github.com/StanislavSmetaninSSM/godot-game-production-skill/blob/ff466f57d4423e690dca5426f99efa26f3357fbc/LICENSE) | 跨阶段编排，完整工作流另有依赖。现有美术和镜头评审独立运行，未启用第二套全局制作流程 |
+
+本机条目可从已安装的 `gamestudio`、`blender-game-assets`、`godot-3d-gameplay`、`asset-spec`、`game-dev`、`game-performance`、`godot-game-production` 读取。已安装仅表明说明文件可用。Godot、Blender、Krita 和生图入口的执行结果单列在工具链记录中。[工具链实测](toolchain_status.md)

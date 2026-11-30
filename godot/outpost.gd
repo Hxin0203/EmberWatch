@@ -4,17 +4,24 @@ const STATE = preload("res://run_state.gd")
 const ART = preload("res://outpost_art.gd")
 const HUD = preload("res://hud.gd")
 const SHADE = preload("res://assets/shade.png")
+const CAMERA = preload("res://outpost_camera.gd")
+const FEEDBACK_AUDIO = preload("res://outpost_audio.gd")
+const SITE = preload("res://exploration_site.gd")
+const SITE_SCENE = preload("res://exploration_site.tscn")
 const Save := "user://outpost.cfg"
 
 var state := STATE.new()
 var art := ART.new()
 var ui := HUD.new()
-var camera := Camera3D.new()
+@onready var camera: CAMERA = $FieldCamera
+@onready var coverage: MeshInstance3D = $Coverage
+@onready var audio: FEEDBACK_AUDIO = $FeedbackAudio
 var hero: Node3D
 var parts: Dictionary[String, Node3D] = {}
 var building_nodes: Dictionary[Vector2i, Node3D] = {}
 var enemy_nodes: Dictionary[int, Node3D] = {}
-var site_nodes: Array[Node3D] = []
+var site_nodes: Array[SITE] = []
+var focused_site: SITE
 var grid := MeshInstance3D.new()
 var refuge := MeshInstance3D.new()
 var ghost := Node3D.new()
@@ -24,7 +31,6 @@ var selected := -1
 var menu := true
 var paused := false
 var marks := 0
-var audio: Dictionary[String, AudioStreamWAV] = {}
 var elapsed := 0.0
 var dark := 0.0
 var stride := 0.0
@@ -43,12 +49,7 @@ func _ready() -> void:
 	hero.scale = Vector3.ONE * 1.21
 	for name in ["BodyRig","ArmL","ArmR","LegL","LegR","CloakRig"]:
 		parts[name] = hero.find_child(name,true,false)
-	add_child(camera)
-	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-	camera.size = 28.5
-	camera.position = Vector3(0,27,24)
-	camera.look_at(Vector3(0,0,0))
-	camera.current = true
+	camera.snap_to(state.hero)
 	add_child(grid)
 	add_child(refuge)
 	add_child(ghost)
@@ -80,7 +81,7 @@ func configure_input() -> void:
 	var bindings := {"west":[KEY_A,KEY_LEFT],"east":[KEY_D,KEY_RIGHT],"north":[KEY_W,KEY_UP],
 		"south":[KEY_S,KEY_DOWN],"interact":[KEY_E],"advance":[KEY_F],"dash":[KEY_SHIFT],
 		"strike":[KEY_SPACE],"cancel":[KEY_ESCAPE],"begin":[KEY_ENTER],"upgrade":[KEY_U],
-		"remove":[KEY_X],"build_toggle":[KEY_B]}
+		"remove":[KEY_X],"build_toggle":[KEY_B],"camera_preset":[KEY_V]}
 	for i in range(6):
 		bindings["slot%d" % i] = [KEY_1 + i]
 	for name: String in bindings:
@@ -96,6 +97,10 @@ func move_input() -> Vector2:
 	return Input.get_vector("west","east","north","south")
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("camera_preset"):
+		camera.set_preset((camera.preset + 1) % camera.PITCHES.size())
+		ui.show_notice("镜头 %d°" % int(camera.PITCHES[camera.preset]))
+		return
 	if event.is_action_pressed("begin"):
 		if menu or paused or state.phase in [STATE.Phase.WON,STATE.Phase.LOST]:
 			start()
@@ -191,9 +196,7 @@ func update_presentation(delta: float) -> void:
 		parts.LegL.rotation.x = -swing
 		parts.LegR.rotation.x = swing
 		parts.CloakRig.rotation.x = swing * 0.21 + (0.55 if state.dash_active > 0 else 0.1)
-	var focus := Vector3(state.hero.x*0.64,0,state.hero.y*0.70)
-	camera.position = camera.position.lerp(focus+Vector3(0,27,24), minf(delta*4.0,1))
-	camera.look_at(camera.position-Vector3(0,27,24))
+	camera.follow(state.hero, delta)
 	for i in range(site_nodes.size()):
 		site_nodes[i].visible = state.sites[i].amount > 0 and state.phase in [STATE.Phase.DAY,STATE.Phase.DUSK]
 	for cell in building_nodes:
@@ -204,10 +207,29 @@ func update_presentation(delta: float) -> void:
 			node.scale = Vector3(1,1.12,1)
 	sync_enemies()
 	var candidate := update_cursor()
+	update_sightlines(delta)
 	ui.update_ui(state,selected,candidate,paused,menu,marks,delta)
 
 func ground_under_mouse() -> Vector2:
 	return ground_at_screen(get_viewport().get_mouse_position())
+
+func update_sightlines(delta: float) -> void:
+	if not art.occlusion.is_due(delta):
+		return
+	var subjects := PackedVector3Array([hero.position + Vector3.UP * 0.4,
+		hero.position + Vector3.UP * 1.15, hero.position + Vector3.UP * 1.85])
+	if focused_site != null:
+		subjects.append(focused_site.global_position + Vector3.UP * 0.75)
+	for e: Dictionary in state.enemies:
+		var height := 1.0
+		if e.kind == "boss":
+			height = 2.45
+		elif e.kind == "brute":
+			height = 1.45
+		var point := art.at(e.pos, height)
+		if camera.is_position_in_frustum(point):
+			subjects.append(point)
+	art.occlusion.update(camera.global_position, subjects)
 
 func ground_at_screen(point: Vector2) -> Vector2:
 	var from := camera.project_ray_origin(point)
@@ -233,27 +255,61 @@ func select_build(kind: int) -> void:
 			item.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func update_cursor() -> String:
-	var active := selected >= 0 and state.can_build() and not paused and not menu
+	var can_inspect := state.can_build() and not paused and not menu
+	var active := selected >= 0 and can_inspect
 	ghost.visible = active
 	grid.visible = active
+	coverage.hide()
 	refuge.visible = state.phase == STATE.Phase.DUSK
+	var at_depot := state.hero.length() < 5 and state.load_size() > 0
+	var site := state.nearby_site() if can_inspect and not active and not at_depot and state.phase == STATE.Phase.DAY else {}
+	var target: SITE = null if site.is_empty() else site_nodes[state.sites.find(site)]
+	focus_site(target)
 	if active:
 		hovered = cell_under_mouse()
 		var span := int(STATE.CONFIG.data.buildings[selected].span)
 		ghost.position = art.at(state.center(hovered,span), 0.06)
 		var error := state.building_error(selected,hovered)
 		ghost_material.albedo_color = Color("#7ef3aa82") if error.is_empty() else Color("#fa7c6487")
-		return "可落成" if error.is_empty() else error
+		if not error.is_empty():
+			return error
+		var info := show_coverage(selected, state.center(hovered, span), 1)
+		return "可落成" if info.is_empty() else "可落成 · " + info
+	if menu or paused:
+		return ""
 	if state.phase in [STATE.Phase.DAY,STATE.Phase.DUSK]:
-		if state.hero.length() < 5 and state.load_size() > 0:
+		if at_depot:
 			return "E   将背包物资交给烬火"
-		var p := state.nearby_site()
-		if not p.is_empty() and state.phase == STATE.Phase.DAY:
+		if not site.is_empty():
 			var detail := {"wood":"木材", "stone":"烬石", "thunder":"样本 · 增加夜潮",
 				"nest":"消耗生命 · 削弱夜潮", "altar":"献祭生命 · 提升夜潮",
 				"trade":"2 木材换烬石", "cache":"古老样本"}
-			return "E   %s   /   %s" % [p.title, detail[p.kind]]
+			return "E   %s   /   %s" % [site.title, detail[site.kind]]
+	if can_inspect:
+		var b := state.occupying(cell_under_mouse())
+		if not b.is_empty() and b.hp > 0:
+			var info := show_coverage(b.kind, b.pos, b.level)
+			if not info.is_empty():
+				return "%s · %s" % [STATE.CONFIG.data.buildings[b.kind].name, info]
 	return ""
+
+func show_coverage(kind: int, center: Vector2, level: int) -> String:
+	var radius := state.building_radius(kind, level)
+	if radius <= 0:
+		return ""
+	coverage.position = art.at(center, 0.08)
+	coverage.scale = Vector3(radius, 1, radius)
+	coverage.show()
+	return "%s %.1f 米" % ["共鸣半径" if kind == 4 else "射程", radius]
+
+func focus_site(target: SITE) -> void:
+	if focused_site == target:
+		return
+	if focused_site != null:
+		focused_site.set_focused(false)
+	focused_site = target
+	if focused_site != null:
+		focused_site.set_focused(true)
 
 func make_grid() -> void:
 	var surface := ImmediateMesh.new()
@@ -294,6 +350,7 @@ func refresh() -> void:
 		select_build(-1)
 	if state.day != last_day:
 		last_day = state.day
+		focus_site(null)
 		for node in site_nodes:
 			node.queue_free()
 		site_nodes.clear()
@@ -301,8 +358,8 @@ func refresh() -> void:
 			site_nodes.append(site_visual(site))
 	sync_buildings()
 
-func site_visual(site: Dictionary) -> Node3D:
-	var node := Node3D.new()
+func site_visual(site: Dictionary) -> SITE:
+	var node := SITE_SCENE.instantiate() as SITE
 	node.position = art.at(site.pos)
 	add_child(node)
 	var tint := Color("#54c3c8") if site.kind in ["thunder","stone"] else (Color("#d999ec") if site.kind in ["altar","nest"] else Color("#d9ad66"))
@@ -332,15 +389,8 @@ func site_visual(site: Dictionary) -> Node3D:
 			for i in range(3):
 				var p := Vector3(-0.36+i*0.37,0.40+absf(1-i)*0.08,0.15*cos(i*2))
 				art.taper(node,p,0.25,0.06,0.57+float(i%2)*0.36,5,tint,0.27).rotation.z = float(i-1)*0.29
-	var marker := Label3D.new()
-	marker.text = site.title
-	marker.font_size = 44
-	marker.outline_size = 12
-	marker.pixel_size = 0.008
-	marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	marker.position.y = 1.47
-	marker.modulate = tint.lightened(0.4)
-	node.add_child(marker)
+	node.marker.text = site.title
+	node.marker.modulate = tint.lightened(0.4)
 	return node
 
 func sync_buildings() -> void:
@@ -356,6 +406,8 @@ func sync_buildings() -> void:
 			construction.position = art.at(b.pos)
 			add_child(construction)
 			building_nodes[key] = construction
+			if b.kind != 0:
+				art.occlusion.track(construction)
 			construction.scale = Vector3(0.95,0.14,0.95)
 			create_tween().tween_property(construction,"scale",Vector3.ONE,0.33).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		if b.kind != 0:
@@ -376,6 +428,7 @@ func sync_buildings() -> void:
 				if wall_at(key+offset):
 					for y in [0.78,1.23]:
 						art.block(links,Vector3(0,y,offset.y*0.58),Vector3(0.19,0.19,1.03),Color("#674530"))
+		art.occlusion.track(construction)
 
 func wall_at(cell: Vector2i) -> bool:
 	return state.buildings.has(cell) and state.buildings[cell].kind == 0
@@ -449,28 +502,4 @@ func add_effect(origin: Vector2, target: Vector2, kind: String) -> void:
 	var fade := create_tween()
 	fade.tween_interval(0.11 if kind in ["arrow","enemy"] else 0.36)
 	fade.tween_callback(node.queue_free)
-	if kind in ["build","gather","bank","strike","ember","death"]:
-		play_sound(kind)
-
-func play_sound(kind: String) -> void:
-	if not audio.has(kind):
-		var pitch: float = {"build":155,"gather":390,"bank":610,"strike":230,"ember":95,"death":145}[kind]
-		var samples := PackedByteArray()
-		var count := 4500
-		samples.resize(count*2)
-		for i in range(count):
-			var t := i/22050.0
-			var envelope := pow(1-float(i)/count,2) * minf(1,float(i)/90)
-			var wave := sin(TAU*pitch*t*(1.0-t*1.45))*0.68 + sin(TAU*pitch*t*2.42)*0.26
-			samples.encode_s16(i*2,int(wave*9200*envelope))
-		var stream := AudioStreamWAV.new()
-		stream.format = AudioStreamWAV.FORMAT_16_BITS
-		stream.mix_rate = 22050
-		stream.data = samples
-		audio[kind] = stream
-	var sound := AudioStreamPlayer.new()
-	add_child(sound)
-	sound.stream = audio[kind]
-	sound.volume_db = -14
-	sound.finished.connect(sound.queue_free)
-	sound.play()
+	audio.play_cue(kind)

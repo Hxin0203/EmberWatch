@@ -8,6 +8,7 @@ func _initialize() -> void:
 	check_routes()
 	check_economy()
 	check_buildings()
+	check_coverage()
 	check_first_night()
 	check_chapter()
 	check_complete_run()
@@ -60,6 +61,32 @@ func check_buildings() -> void:
 	check(sim.occupying(Vector2i(2,-2)).level == 2 and sim.wood == 0, "upgrade resolves occupied cell")
 	sim.remove(Vector2i(3,-1))
 	check(sim.occupying(Vector2i(3,-1)).is_empty() and sim.wood == 2, "demolition clears footprint and refunds")
+
+func check_coverage() -> void:
+	var sim := STATE.new()
+	var tower := sim.occupying(Vector2i(-3, -2))
+	var beacon := sim.install_building(4, Vector2i(2, 2))
+	var enemy := {"kind": "shade", "hp": 500.0, "pos": Vector2.ZERO}
+	sim.enemies.append(enemy)
+	check(sim.building_radius(0, 2) == 0.0, "walls have no range at either level")
+	for level in [1, 2]:
+		tower.level = level
+		beacon.level = level
+		var attack_range := sim.building_radius(tower.kind, level)
+		var aura_range := sim.building_radius(beacon.kind, level)
+		check(attack_range == 9.0 + level and aura_range == 8.0 + level, "original tower and beacon ranges")
+		beacon.pos = tower.pos + Vector2.UP * aura_range
+		enemy.pos = tower.pos + Vector2.RIGHT * (attack_range + 0.01)
+		enemy.hp = 500.0
+		sim.fire(tower)
+		check(enemy.hp == 500.0, "target outside the ring takes no damage")
+		enemy.pos = tower.pos + Vector2.RIGHT * attack_range
+		sim.fire(tower)
+		var base_rate: float = STATE.CONFIG.data.buildings[tower.kind].rate
+		check(enemy.hp < 500.0 and is_equal_approx(tower.cooldown, base_rate), "attack includes its edge, beacon excludes its edge")
+		beacon.pos += Vector2.DOWN * 0.02
+		sim.fire(tower)
+		check(tower.cooldown < base_rate, "tower inside the beacon ring gains its bonus")
 
 func check_first_night() -> void:
 	var sim := STATE.new()

@@ -10,6 +10,7 @@ var sun: DirectionalLight3D
 var hearth: OmniLight3D
 var flames: Array[MeshInstance3D] = []
 var rng := RandomNumberGenerator.new()
+var occlusion := preload("res://scenery_occlusion.gd").new()
 
 func material(color: Color, glow: float = 0.0) -> StandardMaterial3D:
 	var key := color.to_html() + str(glow)
@@ -142,6 +143,7 @@ func make_core() -> void:
 	hearth.omni_range = 13
 	hearth.position = Vector3(0, 3.1, 0)
 	core.add_child(hearth)
+	occlusion.track(core)
 
 func make_lamp(pos: Vector3, height: float) -> void:
 	block(self, pos+Vector3.UP*height*0.5, Vector3(0.12,height,0.12), Color("#484036"))
@@ -172,14 +174,19 @@ func scatter_forest(state) -> void:
 			blade.rotation.z = [-0.25,0.27][j]
 
 func tree(p: Vector2, height: float, palette: int) -> void:
+	var pine := Node3D.new()
+	pine.name = "Pine"
+	pine.position = at(p)
+	add_child(pine, true)
 	var bark := Color("#69513c")
 	var foliage: Array[Color] = [Color("#2c5042"),Color("#56623e"),Color("#986035")]
-	taper(self, at(p,height*0.36), 0.30,0.14,height*0.72, 7,bark)
+	taper(pine, Vector3.UP * height * 0.36, 0.30,0.14,height*0.72, 7,bark)
 	for i in range(4):
 		var c := foliage[palette].lightened(i*0.056)
 		var scale := height*(0.32-i*0.052)
-		var crown := taper(self, at(p+Vector2(i*0.08, -i*0.09),height*(0.48+i*0.14)),scale,scale*0.07,height*0.37, 8,c)
+		var crown := taper(pine, at(Vector2(i*0.08, -i*0.09),height*(0.48+i*0.14)),scale,scale*0.07,height*0.37, 8,c)
 		crown.rotation.y = rng.randf() * TAU
+	occlusion.track(pine)
 
 func update_light(amount: float, clock: float) -> void:
 	var night := clampf(amount,0,1)

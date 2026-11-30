@@ -5,6 +5,7 @@ dist/
 .env.*
 art/.generation-*/
 /output/*
+!/output/camera/
 !/output/playwright/
 /output/playwright/*
 !/output/playwright/verify_*.png
