@@ -8,3 +8,5 @@ art/.generation-*/
 !/output/playwright/
 /output/playwright/*
 !/output/playwright/verify_*.png
+/godot/.godot/
+/godot/build/
