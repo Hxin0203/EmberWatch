@@ -6,14 +6,27 @@ signal blessing_selected(index: int)
 signal start_requested
 
 const STATE = preload("res://run_state.gd")
+const VITALS = preload("res://hud_vitals.gd")
+const PHASE_NAMES := ["晴昼", "暮色回潮", "烬火提纯", "营造", "夜袭", "黎明", "烬灯熄灭"]
+
+class InteractionKey extends Label:
+	var fraction := 0.0
+
+	func _draw() -> void:
+		var center := size * 0.5
+		draw_arc(center, 14, 0, TAU, 48, Color("#9a9073"), 1.2, true)
+		if fraction > 0:
+			draw_arc(center, 16, -PI / 2, TAU * fraction - PI / 2, 48, Color("#ffcb79"), 2.7, true)
 
 var root: Control
+var play: Control
+var vitals: VITALS
 var top: VBoxContainer
 var phase_label: Label
 var detail_label: Label
 var inventory: Label
+var load_label: Label
 var progress: ProgressBar
-var mission: Label
 var note: Label
 var bottom: VBoxContainer
 var build_bar: HBoxContainer
@@ -23,19 +36,24 @@ var advance_button: Button
 var overlay: CenterContainer
 var overlay_content: VBoxContainer
 var hint: Label
+var interaction: PanelContainer
+var interaction_action: Label
+var interaction_detail: Label
+var interaction_key: InteractionKey
+var build_toggle: Button
 var note_timeout := 0.0
 var last_mode := -99
 
-func panel_style(bg: Color, border: Color, radius: int = 8) -> StyleBoxFlat:
+func panel_style(bg: Color, border: Color, radius: int = 5) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
 	style.bg_color = bg
 	style.border_color = border
 	style.set_border_width_all(1)
 	style.set_corner_radius_all(radius)
-	style.content_margin_left = 18
-	style.content_margin_right = 18
-	style.content_margin_top = 12
-	style.content_margin_bottom = 12
+	style.content_margin_left = 14
+	style.content_margin_right = 14
+	style.content_margin_top = 8
+	style.content_margin_bottom = 8
 	return style
 
 func label(content: String, size: int, tint := Color("#f2e3c8")) -> Label:
@@ -59,7 +77,7 @@ func placement(control: Control, x: float, y: float, a: Vector2, b: Vector2) -> 
 func boxed(parent: Control, x: float, y: float, a: Vector2, b: Vector2) -> VBoxContainer:
 	var panel := PanelContainer.new()
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.add_theme_stylebox_override("panel", panel_style(Color("#18211fe8"),Color("#ae8b5684")))
+	panel.add_theme_stylebox_override("panel", panel_style(Color("#192422ec"), Color("#8d8463d6")))
 	parent.add_child(panel)
 	placement(panel, x, y, a, b)
 	var stack := VBoxContainer.new()
@@ -85,40 +103,45 @@ func setup() -> void:
 	skin.set_stylebox("hover","Button",panel_style(Color("#50533a"),Color("#d2a15f"),5))
 	skin.set_stylebox("pressed","Button",panel_style(Color("#716043"),Color("#ecc17e"),5))
 	root.theme = skin
-
-	var identity := boxed(root,0,0,Vector2(26,24),Vector2(294,112))
-	identity.add_child(label("烬 灯 守 望",26))
-	identity.add_child(label("灰松前哨  /  EMBERWATCH",13,Color("#cda66a")))
-	top = boxed(root,0.5,0,Vector2(-188,24),Vector2(188,126))
-	phase_label = label("",25)
+	play = Control.new()
+	play.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(play)
+	play.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var identity := boxed(play, 0, 0, Vector2(20, 19), Vector2(242, 99))
+	vitals = VITALS.new()
+	identity.add_child(vitals)
+	top = boxed(play,0.5,0,Vector2(-133,19),Vector2(133,101))
+	phase_label = label("",23)
 	phase_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	top.add_child(phase_label)
 	progress = ProgressBar.new()
 	progress.show_percentage = false
-	progress.custom_minimum_size.y = 4
-	progress.add_theme_stylebox_override("background", panel_style(Color("#393c31"),Color("#544733"),2))
-	progress.add_theme_stylebox_override("fill", panel_style(Color("#c69655"),Color("#d5a760"),2))
+	progress.custom_minimum_size.y = 3
+	progress.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for track in ["background", "fill"]:
+		var bar := StyleBoxFlat.new()
+		bar.bg_color = Color("#514e40") if track == "background" else Color("#e7b475")
+		progress.add_theme_stylebox_override(track, bar)
 	top.add_child(progress)
 	detail_label = label("",15,Color("#dac298"))
 	detail_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	top.add_child(detail_label)
-	var stash := boxed(root,1,0,Vector2(-327,24),Vector2(-26,114))
-	stash.add_child(label("营地库存 / 行囊",15,Color("#cda66a")))
-	inventory = label("",16)
+	var stash := boxed(play,1,0,Vector2(-239,19),Vector2(-20,99))
+	inventory = label("",18)
+	inventory.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	stash.add_child(inventory)
-	mission = label("",18,Color("#fff0cb"))
-	mission.add_theme_constant_override("outline_size",6)
-	mission.add_theme_color_override("font_outline_color",Color("#1c201dee"))
-	root.add_child(mission)
-	placement(mission,0,1,Vector2(35,-187),Vector2(600,-153))
+	load_label = label("",14,Color("#cabd9c"))
+	load_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stash.add_child(load_label)
+	stash.alignment = BoxContainer.ALIGNMENT_CENTER
 	note = label("",17,Color("#ffcc83"))
 	note.add_theme_constant_override("outline_size",7)
 	note.add_theme_color_override("font_outline_color",Color("#1c201d"))
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	root.add_child(note)
-	placement(note,0.5,0,Vector2(-350,142),Vector2(350,177))
+	play.add_child(note)
+	placement(note,0.5,0,Vector2(-350,110),Vector2(350,139))
 
-	bottom = boxed(root,0.5,1,Vector2(-694,-103),Vector2(694,-23))
+	bottom = boxed(play,0.5,1,Vector2(-496,-109),Vector2(496,-17))
 	build_bar = HBoxContainer.new()
 	build_bar.add_theme_constant_override("separation",7)
 	bottom.add_child(build_bar)
@@ -133,6 +156,13 @@ func setup() -> void:
 		button.pressed.connect(func() -> void: selected_build.emit(i))
 		build_bar.add_child(button)
 		build_buttons.append(button)
+	build_toggle = Button.new()
+	build_toggle.text = "B   营造"
+	build_toggle.focus_mode = Control.FOCUS_NONE
+	build_toggle.pressed.connect(func() -> void: selected_build.emit(1))
+	build_bar.add_child(build_toggle)
+	hint = label("",16,Color("#f3d69f"))
+	build_bar.add_child(hint)
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -143,13 +173,7 @@ func setup() -> void:
 	build_bar.add_child(advance_button)
 	foot = label("",14,Color("#d8c6a5"))
 	bottom.add_child(foot)
-	hint = label("",19,Color("#ffdf9f"))
-	hint.add_theme_constant_override("outline_size",7)
-	hint.add_theme_color_override("font_outline_color",Color("#1c201d"))
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	root.add_child(hint)
-	placement(hint,0.5,1,Vector2(-420,-148),Vector2(420,-119))
-
+	make_interaction()
 	overlay = CenterContainer.new()
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -165,11 +189,52 @@ func show_notice(message: String) -> void:
 	note.text = message
 	note_timeout = 3.5
 
+func make_interaction() -> void:
+	interaction = PanelContainer.new()
+	interaction.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	interaction.add_theme_stylebox_override("panel", panel_style(Color("#17231ff3"), Color("#d0a567"), 7))
+	play.add_child(interaction)
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 9)
+	interaction.add_child(row)
+	interaction_key = InteractionKey.new()
+	interaction_key.text = "E"
+	interaction_key.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	interaction_key.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	interaction_key.custom_minimum_size = Vector2(34, 34)
+	interaction_key.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	interaction_key.add_theme_font_size_override("font_size", 16)
+	interaction_key.add_theme_color_override("font_color", Color("#ffe2a8"))
+	row.add_child(interaction_key)
+	var captions := VBoxContainer.new()
+	captions.alignment = BoxContainer.ALIGNMENT_CENTER
+	captions.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	captions.add_theme_constant_override("separation", 0)
+	row.add_child(captions)
+	interaction_action = label("", 16)
+	interaction_detail = label("", 12, Color("#d3bc92"))
+	captions.add_child(interaction_action)
+	captions.add_child(interaction_detail)
+	interaction.hide()
+
+func show_interaction(screen_point: Vector2, action_text: String, detail_text: String, ratio: float) -> void:
+	if interaction_action.text != action_text or interaction_detail.text != detail_text:
+		interaction_action.text = action_text
+		interaction_detail.text = detail_text
+		interaction.reset_size()
+	if not is_equal_approx(interaction_key.fraction, ratio):
+		interaction_key.fraction = clampf(ratio, 0.0, 1.0)
+		interaction_key.queue_redraw()
+	interaction.show()
+	interaction.position = (screen_point - Vector2(interaction.size.x * 0.5, interaction.size.y + 8)).round()
+
 func update_ui(state, selected: int, candidate: String, paused: bool, in_menu: bool, marks: int, delta: float) -> void:
 	note_timeout -= delta
 	note.visible = note_timeout > 0
-	var labels := ["白昼", "暮色回潮", "烬火提纯", "营造", "夜袭", "黎明", "烬灯熄灭"]
-	phase_label.text = "%02d / 07   %s" % [state.day,labels[state.phase]]
+	play.visible = not in_menu and not paused and state.phase not in [STATE.Phase.BLESSING, STATE.Phase.WON, STATE.Phase.LOST]
+	vitals.set_health(state.hearth_hp, state.hero_hp, float(STATE.CONFIG.data.hearth_health), float(STATE.CONFIG.data.hero_health))
+	phase_label.text = "%02d / 07   ·   %s" % [state.day, PHASE_NAMES[state.phase]]
 	var time_limit := float(STATE.CONFIG.data.day_seconds) - (15 if state.day == 7 else 0)
 	if state.phase == STATE.Phase.DUSK:
 		time_limit = float(STATE.CONFIG.data.dusk_seconds)
@@ -182,22 +247,37 @@ func update_ui(state, selected: int, candidate: String, paused: bool, in_menu: b
 	detail_label.text = "%02d 秒  ·  今夜来向 %s" % [ceili(maxf(0,state.remaining)),state.warning()] if timed else "来向 %s  ·  敌潮 %d / %d" % [state.warning(),state.spawned,state.wave_count()]
 	if timed and state.wave_count() != int(state.wave().count):
 		detail_label.text += "  ·  敌潮 %+d" % (state.wave_count()-int(state.wave().count))
-	inventory.text = "木 %02d   烬石 %02d   /   %d·%d·%d" % [state.wood,state.stone,state.pack.x,state.pack.y,state.pack.z]
-	var objective := ["出营搜集资源，在灰雾回潮前撤离","撤回营地，保住背包里的物资","选择一项赐福","沿预告方向布防","守住烬火核心","幸存","前哨失守"]
-	mission.text = "%s    核心 %d  /  守望者 %d" % [objective[state.phase], maxf(0,state.hearth_hp),maxf(0,state.hero_hp)]
+	inventory.text = "木材  %d     烬石  %d" % [state.wood, state.stone]
+	load_label.text = "行囊 %d/%d　木%d 石%d 样%d" % [state.load_size(), int(STATE.CONFIG.data.carry_limit),
+		state.pack.x, state.pack.y, state.pack.z]
 	var usable: bool = state.can_build()
+	var choosing: bool = usable and (selected >= 0 or state.phase == STATE.Phase.BUILD)
+	build_toggle.visible = usable and not choosing
 	for i in range(build_buttons.size()):
+		build_buttons[i].visible = choosing
 		build_buttons[i].disabled = not usable
 		build_buttons[i].set_pressed_no_signal(selected == i and usable)
 	advance_button.visible = state.phase in [STATE.Phase.DAY,STATE.Phase.DUSK,STATE.Phase.BUILD]
 	advance_button.text = "F  点燃夜烽" if state.phase == STATE.Phase.BUILD else "F  提前归巢"
-	foot.text = "WASD 移动    E 采集 / 入库    Shift 冲刺    空格 / 左键 攻击    V 切换镜头    Esc 暂停"
+	foot.text = "WASD  移动       E  交互       Shift  冲刺       V  镜头       Esc  暂停"
 	if state.phase == STATE.Phase.NIGHT:
-		foot.text += "     已击退 %d" % state.kills
+		foot.text = "WASD  移动       空格 / 左键  攻击       Shift  冲刺       V  镜头       Esc  暂停"
 	if selected >= 0 and usable:
 		var spec: Dictionary = STATE.CONFIG.data.buildings[selected]
-		foot.text = "%s · %s    %d 木 / %d 石      左键落成   U 升级   X 拆除   右键取消" % [spec.name,spec.role,spec.wood,spec.stone]
+		foot.text = "%s    木 %d / 石 %d     ·     %s       左键 落成    U 升级    X 拆除    右键 取消" % [spec.role, spec.wood, spec.stone, candidate]
+	elif choosing:
+		foot.text = "1–6  选择工事       U  升级       X  拆除       V  镜头"
+		if not candidate.is_empty():
+			foot.text = candidate + "       " + foot.text
+	hint.visible = not choosing
 	hint.text = candidate
+	if candidate.is_empty():
+		match state.phase:
+			STATE.Phase.DAY: hint.text = "在暮色前携物资返营"
+			STATE.Phase.DUSK: hint.text = "撤回烬火范围内"
+			STATE.Phase.NIGHT: hint.text = "守住烬火   ·   已击退 %d" % state.kills
+	var half_width := 475.0 if choosing else 260.0
+	placement(bottom.get_parent(), 0.5, 1, Vector2(-half_width, -96), Vector2(half_width, -17))
 	var mode: int = -2 if in_menu else (-3 if paused else int(state.phase))
 	if last_mode == mode:
 		return

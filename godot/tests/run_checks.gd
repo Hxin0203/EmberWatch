@@ -9,6 +9,7 @@ func _initialize() -> void:
 	check_economy()
 	check_buildings()
 	check_coverage()
+	check_melee_and_specialists()
 	check_first_night()
 	check_chapter()
 	check_complete_run()
@@ -87,6 +88,51 @@ func check_coverage() -> void:
 		beacon.pos += Vector2.DOWN * 0.02
 		sim.fire(tower)
 		check(tower.cooldown < base_rate, "tower inside the beacon ring gains its bonus")
+
+func check_melee_and_specialists() -> void:
+	var sim := STATE.new()
+	sim.buildings.clear()
+	sim.start_night()
+	sim.next_spawn = 10.0
+	sim.hero = Vector2(4, 4)
+	sim.aim = Vector2.UP
+	sim.spawn()
+	var shade := sim.enemies.back() as Dictionary
+	shade.pos = sim.hero + sim.aim * 1.8
+	var impacts: Array[float] = []
+	sim.enemy_hit.connect(func(_id: int, _point: Vector2, damage: float) -> void: impacts.append(damage))
+	sim.strike()
+	sim.strike()
+	for i in 4:
+		sim.tick(1.0 / 60, Vector2.ZERO)
+	check(impacts == [29.0] and shade.hp == shade.max_hp - 29.0, "one melee swing hits once after its windup")
+	check(sim.hit_stop_left > 0 and shade.recoil.dot(sim.aim) > 0, "melee starts hit stop and pushes the target away")
+	var contact: Vector2 = shade.pos
+	sim.tick(1.0 / 60, Vector2.RIGHT)
+	check(shade.pos == contact and sim.hero == Vector2(4, 4), "positions hold during hit stop")
+	for i in 5:
+		sim.tick(1.0 / 60, Vector2.ZERO)
+	check(shade.pos.distance_to(sim.hero) > contact.distance_to(sim.hero), "recoil resumes after hit stop")
+
+	sim.enemies.clear()
+	sim.spawned = 2
+	sim.spawn()
+	var runner := sim.enemies.back() as Dictionary
+	runner.pos = sim.hero + Vector2.RIGHT * 0.55
+	sim.tick(1.0 / 60, Vector2.ZERO)
+	check(runner.kind == "runner" and runner.fuse > 0 and sim.hero_hp == 100, "sac signals its fuse before dealing damage")
+	for i in 43:
+		sim.tick(1.0 / 60, Vector2.ZERO)
+	check(sim.enemies.is_empty() and sim.kills == 1 and sim.hero_hp == 88, "sac explodes once within reach")
+
+	sim.spawned = 4
+	sim.spawn()
+	var lancer := sim.enemies.back() as Dictionary
+	lancer.pos = Vector2(0, -6.2)
+	var health := sim.hearth_hp
+	sim.tick(1.0 / 60, Vector2.ZERO)
+	check(lancer.kind == "lancer" and lancer.pos == Vector2(0, -6.2) and sim.hearth_hp < health,
+		"lancer strikes from outside melee reach")
 
 func check_first_night() -> void:
 	var sim := STATE.new()

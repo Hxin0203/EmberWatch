@@ -15,7 +15,7 @@
 
 `Scenes/world.tscn` 将 `camera_3d.tscn`、GridMap、Road、Turret_Manager 与 HUD 接在同一个世界中。沿着一次点击看，`Script/camera_3d.gd` 将鼠标转换成局部射线，强制更新 RayCast3D，仅在命中 GridMap 时检查地面层和上方空格。随后由 `Turret_Manager.gd` 实例化预制炮塔。沿着一次开火看，`turret.gd` 从 PathFollow3D 中选择射程内沿路径进度最靠前的敌人，炮管跟随目标，Timer 控制发射。刷怪的生命与间隔来自 `diff.gd` 对两条 Curve 的采样；停止生成和场上清空分别判断。
 
-前哨现在能在 Godot 的 `Outpost/FieldCamera` 上调整视距、横摆、跟随时间、瞄准高度和默认预设，再从同一主场景进游戏对照。前哨的河岸、2 × 2 占地、英雄避让和扣费都由已有模拟判断，三套镜头共用“屏幕 → 地面 XZ → 地格”。如果把示例里 HUD 扣金币、GridMap 换格的逻辑搬过来，同一次建造就会有两个状态来源。其 146 个 GLB 经检查均无蒙皮与动画，可供模块尺寸和工事分件研究。根目录附 DlegendZ 的 MIT 声明，此次借鉴场景组织。[前哨主场景](../godot/outpost.tscn) · [镜头脚本](../godot/outpost_camera.gd)
+前哨现在能在 Godot 的 `Outpost/FieldCamera` 上调整视距、横摆、跟随时间、瞄准高度和默认预设，再从同一主场景进游戏对照。前哨的河岸、2 × 2 占地、英雄避让和扣费都由已有模拟判断，三套镜头共用“屏幕 → 地面 XZ → 地格”。如果把示例里 HUD 扣金币、GridMap 换格的逻辑搬过来，同一次建造就会有两个状态来源。其 146 个 GLB 经检查均无蒙皮与动画，可供模块尺寸和工事分件研究。根目录附 DlegendZ 的 MIT 声明，此次借鉴场景组织。[前哨主场景](../godot/outpost.tscn) · [镜头脚本](../godot/camera_rig.gd)
 
 ## TowerDefense-master · 从制作母稿到塔的覆盖范围
 

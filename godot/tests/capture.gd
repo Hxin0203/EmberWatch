@@ -24,7 +24,7 @@ func capture() -> void:
 		return
 	game.state.hero = Vector2(4,15)
 	press(KEY_E)
-	await create_timer(0.15).timeout
+	await create_timer(game.GATHER_SECONDS + 0.12).timeout
 	if not check(game.state.pack.z == 1,"E did not gather at the cache"):
 		return
 	await frame(target,"expedition")

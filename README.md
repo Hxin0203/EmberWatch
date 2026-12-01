@@ -4,23 +4,25 @@
 
 守住灰松前哨的七个夜晚。白天探查资源点和遗迹，将物资带回营地。带回的样本会在黄昏触发三选一赐福。入夜前按敌潮预告布防，入夜后操控守望者和工事一起作战。第 4、7 夜有首领。结算后会保存累计灰烬。
 
-- 本地镜头评审包为 `godot/build/Emberwatch-CameraReview.exe`。双击后按 Enter 开始，V 依次切换 42°、35°、50°。也可在 Godot 4.7.2 中打开 `godot/project.godot` 后按 F5 运行。
+- 本地试玩包为 **`godot/build/Emberwatch.exe`**。按 Enter 开始，默认正北向下 42°。按 V 切换到 35°、50° 斜视，再回到正北。也可在 Godot 4.7.2 中打开 `godot/project.godot` 后按 F5 运行。
 - WASD 或方向键移动，Shift 冲刺，E 在资源点采集或在营地入库。F 提前结束探索或开始夜战。夜战时用空格或鼠标左键攻击。
 - `1`–`6` 选建筑，左键落成。可建位置会显示工事的射程或共鸣半径。右键退出放置后，将鼠标移到工事上可查范围，U 升级，X 拆除。Esc 退出放置或暂停。
-- [三视角实机对照](output/camera/compare_contact_sheet.png) · [镜头验收与性能](docs/visual_upgrade_report.md) · [角色方案与制作交接](CODEX_HANDOFF.md)
+- [最新四张实机图和性能数据](output/field_review/) · [可直接复制的控制脚本](00_控制脚本_可直接复制/) · [制作交接](CODEX_HANDOFF.md)
 - [六个本地参考工程的实现与取舍](docs/local_reference_study.md) · [已复用素材与授权](assets/source/third_party.md)
 
-在 `godot/` 目录运行以下命令。将 `godot` 替换成 Godot 控制台可执行文件的路径，并在导出前安装同版本的 Windows 导出模板。EXE 保存在本地 `build/` 目录；三视角评审原图位于仓库的 `output/camera/`。
+在 `godot/` 目录运行以下命令。将 `godot` 替换成 Godot 控制台可执行文件的路径，并在导出前安装同版本的 Windows 导出模板。实机验证需要图形窗口。
 
 ```powershell
 godot --headless --editor --path . --import
 godot --headless --path . --script res://tests/run_checks.gd
 godot --path . --audio-driver Dummy --script res://tests/camera_placement.gd
+godot --path . --audio-driver Dummy --script res://tests/screen_movement.gd
+godot --path . --audio-driver Dummy --script res://tests/quality_review.gd
 New-Item -ItemType Directory -Force build | Out-Null
-godot --headless --path . --export-release 'Windows Desktop' build/Emberwatch-CameraReview.exe
+godot --headless --path . --export-release 'Windows Desktop' build/Emberwatch.exe
 ```
 
-`godot/assets/shade.png` 的雾影小怪由内置 ImageGen 生成。`keeper.glb` 和 `watchtower.glb` 可用 `godot/tools/build_models.py` 在 Blender 中重新生成。
+当前角色为全 3D。曾用于雾影的平面图和早期模型保存在源工程供历史对照。工事的 Blender 制作入口为 `godot/tools/build_models.py`。
 
 ## 浏览器原型（Milestone 0.5）
 

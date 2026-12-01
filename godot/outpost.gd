@@ -3,8 +3,10 @@ extends Node3D
 const STATE = preload("res://run_state.gd")
 const ART = preload("res://outpost_art.gd")
 const HUD = preload("res://hud.gd")
-const SHADE = preload("res://assets/shade.png")
-const CAMERA = preload("res://outpost_camera.gd")
+const ACTOR = preload("res://actor_art.gd")
+const FEEDBACK = preload("res://combat_feedback.gd")
+const CAMERA = preload("res://camera_rig.gd")
+const PLAYER = preload("res://player.gd")
 const FEEDBACK_AUDIO = preload("res://outpost_audio.gd")
 const SITE = preload("res://exploration_site.gd")
 const SITE_SCENE = preload("res://exploration_site.tscn")
@@ -16,14 +18,16 @@ var ui := HUD.new()
 @onready var camera: CAMERA = $FieldCamera
 @onready var coverage: MeshInstance3D = $Coverage
 @onready var audio: FEEDBACK_AUDIO = $FeedbackAudio
-var hero: Node3D
-var parts: Dictionary[String, Node3D] = {}
+var hero := PLAYER.new()
+var feedback := FEEDBACK.new()
 var building_nodes: Dictionary[Vector2i, Node3D] = {}
-var enemy_nodes: Dictionary[int, Node3D] = {}
+var enemy_nodes: Dictionary[int, ACTOR] = {}
 var site_nodes: Array[SITE] = []
 var focused_site: SITE
+const GATHER_SECONDS := 0.55
+var gathering_site: SITE
+var gather_time := 0.0
 var grid := MeshInstance3D.new()
-var refuge := MeshInstance3D.new()
 var ghost := Node3D.new()
 var ghost_material := StandardMaterial3D.new()
 var hovered := Vector2i(99,99)
@@ -33,8 +37,6 @@ var paused := false
 var marks := 0
 var elapsed := 0.0
 var dark := 0.0
-var stride := 0.0
-var last_hero := Vector2.ZERO
 var last_day := 0
 
 func _ready() -> void:
@@ -44,20 +46,16 @@ func _ready() -> void:
 		marks = maxi(0,int(save.get_value("progress","ashes",0)))
 	add_child(art)
 	art.setup(state)
-	hero = ART.KEEPER.instantiate()
+	hero.name = "Keeper"
 	add_child(hero)
-	hero.scale = Vector3.ONE * 1.21
-	for name in ["BodyRig","ArmL","ArmR","LegL","LegR","CloakRig"]:
-		parts[name] = hero.find_child(name,true,false)
-	camera.snap_to(state.hero)
+	add_child(feedback)
+	reset_player_view()
 	add_child(grid)
-	add_child(refuge)
 	add_child(ghost)
 	ghost_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	ghost_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	ghost_material.no_depth_test = true
 	make_grid()
-	make_refuge()
 	add_child(ui)
 	ui.setup()
 	ui.selected_build.connect(select_build)
@@ -69,12 +67,14 @@ func _ready() -> void:
 	ui.start_requested.connect(start)
 	connect_state()
 	refresh()
+	sync_enemies(0.0)
 	update_presentation(1.0)
 
 func connect_state() -> void:
 	state.changed.connect(refresh)
 	state.notice.connect(ui.show_notice)
 	state.effect.connect(add_effect)
+	state.enemy_hit.connect(on_enemy_hit)
 	state.finished.connect(record_outcome)
 
 func configure_input() -> void:
@@ -94,12 +94,12 @@ func configure_input() -> void:
 			InputMap.action_add_event(name,event)
 
 func move_input() -> Vector2:
-	return Input.get_vector("west","east","north","south")
+	return hero.movement(camera)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("camera_preset"):
 		camera.set_preset((camera.preset + 1) % camera.PITCHES.size())
-		ui.show_notice("镜头 %d°" % int(camera.PITCHES[camera.preset]))
+		ui.show_notice("%s · 俯角 %d°" % ["正北" if camera.preset == 1 else "斜视", int(camera.PITCHES[camera.preset])])
 		return
 	if event.is_action_pressed("begin"):
 		if menu or paused or state.phase in [STATE.Phase.WON,STATE.Phase.LOST]:
@@ -125,7 +125,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("build_toggle"):
 		select_build(1 if selected < 0 else -1)
 	elif event.is_action_pressed("interact"):
-		state.interact()
+		request_interaction()
 	elif event.is_action_pressed("advance"):
 		state.advance()
 	elif event.is_action_pressed("dash"):
@@ -158,6 +158,7 @@ func start() -> void:
 		connect_state()
 		last_day = 0
 		refresh()
+		reset_player_view()
 	menu = false
 
 func record_outcome(won: bool) -> void:
@@ -169,7 +170,20 @@ func record_outcome(won: bool) -> void:
 
 func _physics_process(delta: float) -> void:
 	if not menu and not paused:
+		var before := state.hero
+		var previous_day := state.day
 		state.tick(delta, move_input())
+		tick_site_interaction(delta)
+		# A new dawn or a forced retreat can teleport the simulation to camp.
+		if previous_day != state.day or before.distance_squared_to(state.hero) > 4.0:
+			reset_player_view()
+		else:
+			hero.update_pose(state, delta)
+		sync_enemies(delta)
+
+func reset_player_view() -> void:
+	hero.update_pose(state, 0.0, true)
+	camera.snap_to(state.hero)
 
 func _process(delta: float) -> void:
 	update_presentation(delta)
@@ -182,21 +196,10 @@ func update_presentation(delta: float) -> void:
 		STATE.Phase.BLESSING,STATE.Phase.BUILD: goal = 0.56
 		STATE.Phase.NIGHT,STATE.Phase.WON,STATE.Phase.LOST: goal = 1.0
 	dark = lerpf(dark,goal,minf(delta*1.95,1))
-	art.update_light(dark,elapsed)
-	hero.position = art.at(state.hero,0.17 if absf(state.hero.x-state.river(state.hero.y)) < 2.6 and absf(state.hero.y)<1.55 else 0.01)
-	hero.rotation.y = lerp_angle(hero.rotation.y,atan2(state.aim.x,state.aim.y),minf(delta*13,1))
-	var moving := state.hero.distance_squared_to(last_hero) > 0.00005
-	last_hero = state.hero
-	stride += delta * (14 if moving else 4)
-	var swing := sin(stride) * (0.65 if moving else 0.035)
-	if parts.BodyRig:
-		parts.BodyRig.position.y = 0.88 + absf(sin(stride))*0.11 if moving else 0.88 + sin(elapsed*2)*0.026
-		parts.ArmL.rotation.x = swing * 0.62
-		parts.ArmR.rotation.x = -1.35 * sin(state.attack_cooldown / 0.36 * PI) if state.attack_cooldown > 0 else -swing*0.5
-		parts.LegL.rotation.x = -swing
-		parts.LegR.rotation.x = swing
-		parts.CloakRig.rotation.x = swing * 0.21 + (0.55 if state.dash_active > 0 else 0.1)
-	camera.follow(state.hero, delta)
+	var dusk := state.phase == STATE.Phase.DUSK
+	var mist_progress := 1.0 - state.remaining / float(STATE.CONFIG.data.dusk_seconds) if dusk else 0.0
+	art.update_light(dark, elapsed, dusk, mist_progress)
+	camera.follow(hero, delta)
 	for i in range(site_nodes.size()):
 		site_nodes[i].visible = state.sites[i].amount > 0 and state.phase in [STATE.Phase.DAY,STATE.Phase.DUSK]
 	for cell in building_nodes:
@@ -205,7 +208,6 @@ func update_presentation(delta: float) -> void:
 		node.visible = b.hp > 0
 		if node.visible and b.level > 1:
 			node.scale = Vector3(1,1.12,1)
-	sync_enemies()
 	var candidate := update_cursor()
 	update_sightlines(delta)
 	ui.update_ui(state,selected,candidate,paused,menu,marks,delta)
@@ -216,8 +218,9 @@ func ground_under_mouse() -> Vector2:
 func update_sightlines(delta: float) -> void:
 	if not art.occlusion.is_due(delta):
 		return
-	var subjects := PackedVector3Array([hero.position + Vector3.UP * 0.4,
-		hero.position + Vector3.UP * 1.15, hero.position + Vector3.UP * 1.85])
+	var rendered := hero.get_global_transform_interpolated().origin
+	var subjects := PackedVector3Array([rendered + Vector3.UP * 0.4,
+		rendered + Vector3.UP * 1.15, rendered + Vector3.UP * 1.85])
 	if focused_site != null:
 		subjects.append(focused_site.global_position + Vector3.UP * 0.75)
 	for e: Dictionary in state.enemies:
@@ -260,13 +263,24 @@ func update_cursor() -> String:
 	ghost.visible = active
 	grid.visible = active
 	coverage.hide()
-	refuge.visible = state.phase == STATE.Phase.DUSK
 	var at_depot := state.hero.length() < 5 and state.load_size() > 0
-	var site := state.nearby_site() if can_inspect and not active and not at_depot and state.phase == STATE.Phase.DAY else {}
-	var target: SITE = null if site.is_empty() else site_nodes[state.sites.find(site)]
+	var target := available_site()
 	focus_site(target)
+	if target != null:
+		ui.show_interaction(camera.unproject_position(target.prompt_anchor.global_position),
+			target.action_text, target.detail_text, gather_time / GATHER_SECONDS)
+	elif not menu and not paused and not active and at_depot and state.phase in [STATE.Phase.DAY, STATE.Phase.DUSK]:
+		var core_anchor := Vector3(0, 2.25, 0)
+		if camera.is_position_in_frustum(core_anchor):
+			ui.show_interaction(camera.unproject_position(core_anchor), "交付背包", "烬火核心", 0)
+		else:
+			ui.interaction.hide()
+	else:
+		ui.interaction.hide()
 	if active:
-		hovered = cell_under_mouse()
+		var ground := ground_under_mouse()
+		(grid.material_override as ShaderMaterial).set_shader_parameter("pointer_xz", ground)
+		hovered = state.cell_at(ground)
 		var span := int(STATE.CONFIG.data.buildings[selected].span)
 		ghost.position = art.at(state.center(hovered,span), 0.06)
 		var error := state.building_error(selected,hovered)
@@ -277,14 +291,6 @@ func update_cursor() -> String:
 		return "可落成" if info.is_empty() else "可落成 · " + info
 	if menu or paused:
 		return ""
-	if state.phase in [STATE.Phase.DAY,STATE.Phase.DUSK]:
-		if at_depot:
-			return "E   将背包物资交给烬火"
-		if not site.is_empty():
-			var detail := {"wood":"木材", "stone":"烬石", "thunder":"样本 · 增加夜潮",
-				"nest":"消耗生命 · 削弱夜潮", "altar":"献祭生命 · 提升夜潮",
-				"trade":"2 木材换烬石", "cache":"古老样本"}
-			return "E   %s   /   %s" % [site.title, detail[site.kind]]
 	if can_inspect:
 		var b := state.occupying(cell_under_mouse())
 		if not b.is_empty() and b.hp > 0:
@@ -303,6 +309,9 @@ func show_coverage(kind: int, center: Vector2, level: int) -> String:
 	return "%s %.1f 米" % ["共鸣半径" if kind == 4 else "射程", radius]
 
 func focus_site(target: SITE) -> void:
+	if gathering_site != target:
+		gathering_site = null
+		gather_time = 0
 	if focused_site == target:
 		return
 	if focused_site != null:
@@ -311,39 +320,47 @@ func focus_site(target: SITE) -> void:
 	if focused_site != null:
 		focused_site.set_focused(true)
 
-func make_grid() -> void:
-	var surface := ImmediateMesh.new()
-	var color := StandardMaterial3D.new()
-	color.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	color.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	color.albedo_color = Color("#e5dc9b7a")
-	surface.surface_begin(Mesh.PRIMITIVE_LINES,color)
-	for x in range(-5,6):
-		for z in range(-5,6):
-			var p := Vector2(x,z)*STATE.CELL
-			if p.length() > STATE.CAMP-0.65 or (absi(x)<=1 and absi(z)<=1):
-				continue
-			for corners in [[Vector2(-1,-1),Vector2(1,-1)],[Vector2(1,-1),Vector2(1,1)],
-				[Vector2(1,1),Vector2(-1,1)],[Vector2(-1,1),Vector2(-1,-1)]]:
-				surface.surface_add_vertex(art.at(p+corners[0],0.034))
-				surface.surface_add_vertex(art.at(p+corners[1],0.034))
-	surface.surface_end()
-	grid.mesh = surface
-	grid.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+func available_site() -> SITE:
+	if menu or paused or selected >= 0 or state.phase != STATE.Phase.DAY:
+		return null
+	var site := state.nearby_site()
+	return null if site.is_empty() else site_nodes[state.sites.find(site)]
 
-func make_refuge() -> void:
-	var surface := ImmediateMesh.new()
-	var color := art.material(Color("#edb76c"),0.5)
-	surface.surface_begin(Mesh.PRIMITIVE_LINES,color)
-	for i in range(144):
-		if i % 3 == 2:
-			continue
-		for segment in [i,i+1]:
-			var angle: float = TAU * segment / 144.0
-			surface.surface_add_vertex(art.at(Vector2(cos(angle),sin(angle))*STATE.CAMP,0.07))
-	surface.surface_end()
-	refuge.mesh = surface
-	refuge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+func request_interaction() -> void:
+	if menu or paused or selected >= 0:
+		return
+	if state.hero.length() < 5 and state.load_size() > 0:
+		state.interact()
+		return
+	var target := available_site()
+	if target != null and gathering_site == null:
+		gathering_site = target
+		gather_time = 0.0
+
+func tick_site_interaction(delta: float) -> void:
+	if gathering_site == null:
+		return
+	if available_site() != gathering_site:
+		gathering_site = null
+		gather_time = 0.0
+		return
+	gather_time += delta
+	if gather_time >= GATHER_SECONDS:
+		gathering_site = null
+		gather_time = 0.0
+		state.interact()
+
+func make_grid() -> void:
+	var plane := PlaneMesh.new()
+	plane.size = Vector2.ONE * (2 * STATE.CAMP + STATE.CELL)
+	var ink := ShaderMaterial.new()
+	ink.shader = preload("res://assets/shaders/build_grid.gdshader")
+	ink.set_shader_parameter("cell_size", STATE.CELL)
+	ink.set_shader_parameter("camp_limit", STATE.CAMP - 0.65)
+	grid.mesh = plane
+	grid.position.y = 0.04
+	grid.material_override = ink
+	grid.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func refresh() -> void:
 	if selected >= 0 and not state.can_build():
@@ -389,8 +406,8 @@ func site_visual(site: Dictionary) -> SITE:
 			for i in range(3):
 				var p := Vector3(-0.36+i*0.37,0.40+absf(1-i)*0.08,0.15*cos(i*2))
 				art.taper(node,p,0.25,0.06,0.57+float(i%2)*0.36,5,tint,0.27).rotation.z = float(i-1)*0.29
-	node.marker.text = site.title
-	node.marker.modulate = tint.lightened(0.4)
+	node.configure(site)
+	art.merge_decor(node)
 	return node
 
 func sync_buildings() -> void:
@@ -433,73 +450,36 @@ func sync_buildings() -> void:
 func wall_at(cell: Vector2i) -> bool:
 	return state.buildings.has(cell) and state.buildings[cell].kind == 0
 
-func sync_enemies() -> void:
-	var live: Dictionary[int,bool] = {}
-	for e: Dictionary in state.enemies:
-		var id: int = e.id
+func sync_enemies(delta: float = 0.0) -> void:
+	var live: Dictionary[int, bool] = {}
+	for enemy: Dictionary in state.enemies:
+		var id: int = enemy.id
 		live[id] = true
-		var node := enemy_nodes.get(id) as Node3D
-		if node == null:
-			node = enemy_visual(e.kind)
-			enemy_nodes[id] = node
-		node.position = art.at(e.pos, 0.11 + absf(sin(elapsed*9.5+id))*0.15)
-		if e.kind == "boss":
-			node.rotation.y = sin(elapsed*4) * 0.17
-		if node is Sprite3D:
-			var color: Color = node.get_meta("color")
-			node.modulate = Color("#f3b791") if e.stun > 0.04 else color
+		var actor: ACTOR = enemy_nodes.get(id)
+		var fresh := actor == null
+		if fresh:
+			actor = ACTOR.new()
+			actor.setup(enemy.kind)
+			add_child(actor)
+			enemy_nodes[id] = actor
+		var previous := Vector2(actor.position.x, actor.position.z)
+		var facing: Vector2 = enemy.facing
+		var heading := atan2(facing.x, facing.y)
+		actor.position = art.at(enemy.pos, state.ground_height(enemy.pos))
+		actor.rotation.y = heading if fresh else lerp_angle(actor.rotation.y, heading, 1.0 - exp(-14.0 * delta))
+		actor.pose_enemy(enemy, delta, 0.0 if fresh else previous.distance_to(enemy.pos))
+		if fresh:
+			actor.reset_physics_interpolation()
 	for id in enemy_nodes.keys():
 		if not live.has(id):
 			enemy_nodes[id].queue_free()
 			enemy_nodes.erase(id)
 
-func enemy_visual(kind: String) -> Node3D:
-	if kind == "boss":
-		var body := Node3D.new()
-		add_child(body)
-		var stone := Color("#535469")
-		art.taper(body,Vector3(0,1.28,0),0.69,0.90,1.86,6,stone)
-		art.taper(body,Vector3(0,2.5,0.17),0.64,0.41,0.83,7,stone.lightened(0.14))
-		for side in [-1,1]:
-			art.taper(body,Vector3(side*0.87,1.75,0),0.39,0.50,1.38,6,stone.darkened(0.18)).rotation.z = side*0.38
-			art.taper(body,Vector3(side*0.45,0.40,0),0.33,0.36,0.84,6,stone)
-			art.taper(body,Vector3(side*0.38,3.08,0.1),0.24,0.02,0.82,6,Color("#a66d50")).rotation.z = side*0.34
-			art.block(body,Vector3(side*0.22,2.42,0.66),Vector3(0.14,0.10,0.08),Color("#ff984b")).material_override = art.material(Color("#ff984b"),2.0)
-		art.taper(body,Vector3(0,1.49,0.705),0.33,0.12,0.55,5,Color("#ff8e55"),2.0).rotation.x = PI/2
-		return body
-	var sprite := Sprite3D.new()
-	sprite.texture = SHADE
-	sprite.pixel_size = 0.0042
-	sprite.centered = false
-	sprite.offset.x = -SHADE.get_width()*0.5
-	sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-	sprite.alpha_scissor_threshold = 0.16
-	sprite.shaded = false
-	var tint := Color("#d7c3ff") if kind == "brute" else (Color("#e9d7b3") if kind == "runner" else Color.WHITE)
-	sprite.scale = Vector3.ONE * (1.3 if kind == "brute" else (0.8 if kind == "runner" else 1.0))
-	sprite.set_meta("color",tint)
-	add_child(sprite)
-	return sprite
+func on_enemy_hit(id: int, point: Vector2, amount: float) -> void:
+	if enemy_nodes.has(id):
+		enemy_nodes[id].impact()
+	feedback.damage(point, amount)
 
 func add_effect(origin: Vector2, target: Vector2, kind: String) -> void:
-	var palette := {"gather":"e2c182","bank":"f2dc9d","build":"e3b367","arrow":"ffdc8d","ember":"ff8035",
-		"guard":"f5ffe1","trap":"ffa542","dash":"fff0bf","strike":"fff2a3","hit":"ffd09e","enemy":"c573a3","death":"b99bbb","spawn":"937bbb"}
-	var tint := Color(palette.get(kind,"ffca82"))
-	var node := Node3D.new()
-	add_child(node)
-	if kind in ["arrow","strike","enemy","guard","dash"] and origin.distance_squared_to(target) > 0.02:
-		var high := 3.02 if kind == "arrow" else 0.92
-		art.beam(node,art.at(origin,high),art.at(target,0.8),0.12 if kind == "strike" else 0.063,tint)
-	else:
-		var base := art.at(target,0.15)
-		for i in range(5):
-			var angle := i*TAU/5.0
-			var puff := art.taper(node,base,0.13,0.02,0.36,4,tint,0.72)
-			var spread := 1.5 if kind in ["death","ember","trap"] else 0.62
-			var end := base+Vector3(cos(angle)*spread,0.8+0.14*i,sin(angle)*spread)
-			create_tween().tween_property(puff,"position",end,0.35).set_ease(Tween.EASE_OUT)
-	var fade := create_tween()
-	fade.tween_interval(0.11 if kind in ["arrow","enemy"] else 0.36)
-	fade.tween_callback(node.queue_free)
+	feedback.cue(origin, target, kind)
 	audio.play_cue(kind)

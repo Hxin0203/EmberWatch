@@ -48,7 +48,6 @@ func review() -> void:
 	game = OUTPOST.instantiate()
 	game.state = sim
 	game.menu = false
-	game.last_hero = sim.hero
 	game.elapsed = NIGHT_TICKS / 60.0
 	game.dark = 1.0
 	root.add_child(game)
@@ -174,11 +173,11 @@ func capture_light() -> void:
 	game.state = STATE.new(1947)
 	game.state.hero = HERO_XZ
 	game.state.aim = Vector2(0.42, 1.0).normalized()
-	game.last_hero = HERO_XZ
 	game.connect_state()
 	game.last_day = 0
 	game.refresh()
-	game.camera.snap_to(HERO_XZ)
+	game.reset_player_view()
+	game.sync_enemies(0.0)
 	for period in ["day", "dusk"]:
 		if period == "dusk":
 			game.state.tick(float(STATE.CONFIG.data.day_seconds), Vector2.ZERO)
@@ -195,39 +194,40 @@ func check_foreground() -> void:
 	game.state.remaining = 60.0
 	game.camera.set_preset(1)
 	var tower: Node3D = game.building_nodes[Vector2i(-3, -2)]
-	var pine: Node3D
+	var pine
 	var best := INF
-	for node in game.art.get_children():
-		if not (node is Node3D and str(node.name).begins_with("Pine")):
+	for tree in game.art.occlusion.pines:
+		if tree.bounds.size.y < 4.0:
 			continue
-		if game.art.occlusion.blockers[node.get_instance_id()].bounds.size.y < 4.6:
-			continue
-		var d: float = node.position.distance_to(Vector3(8, 0, 13))
+		var d: float = tree.position.distance_to(Vector3(8, 0, 13))
 		if d < best:
 			best = d
-			pine = node
+			pine = tree
 	if pine == null:
 		check(false, "forest occluder exists")
 		return
 	metrics["obstruction"] = {}
-	for model: Node3D in [tower, pine]:
-		var name := "tower" if model == tower else "pine"
+	for name: String in ["tower", "pine"]:
 		var back: Vector3 = game.camera.global_basis.z
-		var distance := 2.9 if model == tower else 2.2
-		var point := Vector2(model.position.x, model.position.z) - Vector2(back.x, back.z).normalized() * distance
+		var distance := 2.9 if name == "tower" else 2.2
+		var anchor: Vector3 = tower.position if name == "tower" else pine.position
+		var point := Vector2(anchor.x, anchor.z) - Vector2(back.x, back.z).normalized() * distance
 		game.state.hero = point
-		game.camera.snap_to(point)
+		game.reset_player_view()
 		game.update_presentation(1.0)
 		var sight = game.art.occlusion
 		for step in range(sight.OPACITY.size()):
 			sight.update(game.camera.global_position, PackedVector3Array())
-		check(sight.fading.is_empty(), "material restoration " + name)
+		check(sight.fading.is_empty() and pine.level == 0, "material restoration " + name)
 		var before: Image = await exposure()
 		settle_occlusion()
 		var local_count := 0
-		for fade in sight.fading.values():
-			if model.is_ancestor_of(fade.mesh):
-				local_count += 1
+		if name == "tower":
+			for fade in sight.fading.values():
+				if tower.is_ancestor_of(fade.mesh):
+					local_count += 1
+		else:
+			local_count = int(pine.level > 0)
 		check(local_count > 0, "foreground responds to hero behind " + name)
 		var after: Image = await exposure()
 		var center := Vector2i(model_pixels(game.hero).get_center())
@@ -239,10 +239,10 @@ func check_foreground() -> void:
 		metrics.obstruction[name] = {"faded_pieces": local_count, "actor_xz": [point.x, point.y]}
 	check_enemy_cover(pine)
 
-func check_enemy_cover(pine: Node3D) -> void:
+func check_enemy_cover(pine) -> void:
 	var origin := Vector2(pine.position.x, pine.position.z)
 	game.state.hero = origin + Vector2(5.0, -4.0)
-	game.camera.snap_to(game.state.hero)
+	game.reset_player_view()
 	var towards_camera := (Vector2(game.camera.position.x, game.camera.position.z) - origin).normalized()
 	game.state.day = 4
 	for kind in ["brute", "boss"]:
@@ -252,17 +252,15 @@ func check_enemy_cover(pine: Node3D) -> void:
 		var e: Dictionary = game.state.enemies.back()
 		e.pos = origin - towards_camera * 1.6
 		check(e.kind == kind, "spawn " + kind)
+		game.sync_enemies(0.0)
 		game.update_presentation(1.0)
 		settle_occlusion()
-		var covered := false
-		for fade in game.art.occlusion.fading.values():
-			covered = covered or pine.is_ancestor_of(fade.mesh)
+		var covered: bool = pine.level > 0
 		check(covered, "pine yields to " + kind)
 		game.state.enemies.clear()
+		game.sync_enemies(0.0)
 		game.update_presentation(1.0)
 		settle_occlusion()
-		var restored := true
-		for fade in game.art.occlusion.fading.values():
-			restored = restored and not pine.is_ancestor_of(fade.mesh)
+		var restored: bool = pine.level == 0
 		check(restored, "pine restores after " + kind + " leaves")
 		metrics.obstruction[kind] = {"tree_faded": covered, "tree_restored": restored}

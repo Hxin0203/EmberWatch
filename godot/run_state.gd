@@ -3,6 +3,7 @@ extends RefCounted
 signal changed
 signal notice(message: String)
 signal effect(origin: Vector2, target: Vector2, kind: String)
+signal enemy_hit(id: int, point: Vector2, damage: float)
 signal finished(won: bool)
 
 enum Phase { DAY, DUSK, BLESSING, BUILD, NIGHT, WON, LOST }
@@ -44,6 +45,9 @@ var dash := 0.0
 var dash_active := 0.0
 var dash_direction := Vector2.ZERO
 var attack_cooldown := 0.0
+var swing_pending := false
+var swing_direction := Vector2.DOWN
+var hit_stop_left := 0.0
 var invulnerable := 0.0
 var next_spawn := 0.0
 var spawned := 0
@@ -67,6 +71,8 @@ func begin_day() -> void:
 	dash = 0
 	dash_active = 0
 	attack_cooldown = 0
+	swing_pending = false
+	hit_stop_left = 0
 	invulnerable = 0
 	sites = [
 		site(Vector2(5, -12.5), "枯木堆", "wood", 4),
@@ -328,6 +334,11 @@ func remove(cell: Vector2i) -> void:
 func river(z: float) -> float:
 	return -12.7 + sin(z * 0.16) * 0.85
 
+func ground_height(point: Vector2) -> float:
+	if absf(point.y) > 1.55:
+		return 0.01
+	return lerpf(0.17, 0.01, smoothstep(2.48, 2.98, absf(point.x - river(0))))
+
 func blocked(at: Vector2) -> bool:
 	if absf(at.x) > 26 or absf(at.y) > 26:
 		return true
@@ -355,22 +366,43 @@ func strike() -> void:
 	if phase != Phase.NIGHT or attack_cooldown > 0:
 		return
 	attack_cooldown = 0.36
+	swing_pending = true
+	swing_direction = aim
+
+func resolve_swing() -> void:
+	swing_pending = false
 	var reach := 2.6 + relics.count(5) * 0.45
 	var damage := 29.0 + relics.count(5) * 13.0
-	effect.emit(hero, hero + aim * reach, "strike")
+	effect.emit(hero, hero + swing_direction * reach, "strike")
 	for e: Dictionary in enemies:
 		var offset: Vector2 = e.pos - hero
-		if e.hp > 0 and offset.length() <= reach and (offset.length() < 0.9 or aim.dot(offset.normalized()) >= -0.12):
-			e.hp -= damage
+		if e.hp > 0 and offset.length() <= reach and (offset.length() < 0.9 or swing_direction.dot(offset.normalized()) >= -0.12):
+			hit_enemy(e, damage, hero, 3.9)
 			e.stun = 0.28
 			hero_hp = minf(float(CONFIG.data.hero_health), hero_hp + relics.count(1) * 2)
-			effect.emit(e.pos, e.pos, "hit")
+			hit_stop_left = 0.04
+
+func hit_enemy(enemy: Dictionary, damage: float, source: Vector2, force: float) -> void:
+	if enemy.hp <= 0:
+		return
+	enemy.hp -= damage
+	var resistance := 0.25 if enemy.kind == "boss" else (0.60 if enemy.kind == "brute" else 1.0)
+	enemy["recoil"] = source.direction_to(enemy.pos) * force * resistance
+	enemy_hit.emit(enemy.get("id", -1), enemy.pos, damage)
 
 func tick(dt: float, movement: Vector2) -> void:
 	if phase in [Phase.BLESSING, Phase.WON, Phase.LOST]:
 		return
+	if hit_stop_left > 0:
+		hit_stop_left = maxf(0, hit_stop_left - dt)
+		return
 	dash = maxf(0, dash - dt)
 	attack_cooldown = maxf(0, attack_cooldown - dt)
+	if swing_pending and attack_cooldown <= 0.309:
+		if phase == Phase.NIGHT:
+			resolve_swing()
+		else:
+			swing_pending = false
 	invulnerable = maxf(0, invulnerable - dt)
 	var speed := 7.4 * (1.0 + relics.count(0) * 0.12)
 	speed *= 1 - load_size() * (0.009 if 3 in relics else 0.018)
@@ -414,10 +446,19 @@ func spawn() -> void:
 	else:
 		pos += Vector2(-pos.y, pos.x).normalized() * (float(spawned % 5) - 2) * 0.76
 	var boss := bool(spec.get("boss", false)) and spawned == wave_count() - 1
-	var species := "boss" if boss else ("brute" if day >= 2 and spawned % 5 == 3 else ("runner" if spawned % 4 == 2 else "shade"))
-	var hp: float = float({"boss": 285.0, "brute": 82.0, "runner": 35.0, "shade": 48.0}[species]) * spec.hp
+	var species := "shade"
+	if boss:
+		species = "boss"
+	elif day >= 2 and spawned % 5 == 3:
+		species = "brute"
+	elif spawned % 6 == 4:
+		species = "lancer"
+	elif spawned % 4 == 2:
+		species = "runner"
+	var hp: float = float({"boss": 285.0, "brute": 82.0, "runner": 35.0, "lancer": 40.0, "shade": 48.0}[species]) * spec.hp
 	enemies.append({"id": enemy_id, "pos": pos, "hp": hp, "max_hp": hp, "kind": species,
-		"stun": 0.0, "burn": 0.0, "cooldown": 0.0})
+		"stun": 0.0, "burn": 0.0, "cooldown": 0.0, "recoil": Vector2.ZERO,
+		"fuse": 0.0, "facing": pos.direction_to(Vector2.ZERO)})
 	enemy_id += 1
 	spawned += 1
 	effect.emit(pos, pos, "spawn")
@@ -439,7 +480,7 @@ func night_tick(dt: float) -> void:
 			e.hp -= dt * 7
 		if e.hp > 0:
 			move_enemy(e, dt)
-		else:
+		if e.hp <= 0:
 			kills += 1
 			if kills % 4 == 0:
 				stone += 1
@@ -484,11 +525,11 @@ func fire(b: Dictionary) -> void:
 		damage *= 1 + relics.count(1) * 0.35
 	if enemy.kind == "brute" and b.kind != 1:
 		damage *= 0.65
-	enemy.hp -= damage
+	hit_enemy(enemy, damage, b.pos, 2.4)
 	if b.kind in [2, 5]:
 		for nearby: Dictionary in enemies:
 			if nearby != enemy and nearby.pos.distance_to(enemy.pos) < 2.45:
-				nearby.hp -= damage * 0.65
+				hit_enemy(nearby, damage * 0.65, enemy.pos, 2.8)
 			if nearby.pos.distance_to(enemy.pos) < 2.45:
 				nearby.burn = 2.4 if b.kind == 2 else nearby.burn
 				nearby.stun = 0.7 if b.kind == 5 else nearby.stun
@@ -499,7 +540,19 @@ func fire(b: Dictionary) -> void:
 func move_enemy(e: Dictionary, dt: float) -> void:
 	e.stun = maxf(0, e.stun - dt)
 	e.cooldown = maxf(0, e.cooldown - dt)
-	var reach := 1.25 if e.kind == "boss" else 0.75
+	var recoil: Vector2 = e.get("recoil", Vector2.ZERO)
+	if recoil.length_squared() > 0.006:
+		var pushed: Vector2 = e.pos + recoil * dt
+		if not blocked(pushed):
+			e.pos = pushed
+		e.recoil = recoil * exp(-12.0 * dt)
+	if e.get("fuse", 0.0) > 0:
+		e.fuse -= dt
+		if e.fuse <= 0:
+			detonate(e)
+		return
+	# The muzzle of a quadruped projects well in front of its body pivot.
+	var reach: float = {"boss": 2.25, "brute": 1.57, "shade": 1.50, "runner": 0.75, "lancer": 4.6}[e.kind]
 	var damage := 21.0 if e.kind == "boss" else (11.0 if e.kind == "brute" else 7.0)
 	var to_hero: float = e.pos.distance_to(hero)
 	var chase := to_hero < 3.0 and hero.length() < CAMP + 3
@@ -510,24 +563,63 @@ func move_enemy(e: Dictionary, dt: float) -> void:
 	# Keep western enemies on the bridge approach while they are across the river.
 	if e.pos.x < river(e.pos.y) + 1.5 and absf(e.pos.y) > 1.0:
 		direction = e.pos.direction_to(Vector2(river(0) + 2.0, 0))
-	var speed: float = {"boss": 2.1, "brute": 2.7, "runner": 5.5, "shade": 3.8}[e.kind]
+	e.facing = direction
+	var speed: float = {"boss": 2.1, "brute": 2.7, "runner": 5.5, "lancer": 3.45, "shade": 3.8}[e.kind]
 	var front: Vector2 = e.pos + direction * (0.6 + reach * 0.5)
 	var building := occupying(cell_at(front))
 	if not building.is_empty() and building.kind != 5 and building.hp > 0:
+		if e.kind == "runner":
+			e.fuse = 0.67
+			return
 		if e.cooldown <= 0:
-			e.cooldown = 0.8
+			e.cooldown = 1.24 if e.kind == "lancer" else 0.8
 			building.hp -= damage
-			effect.emit(e.pos, building.pos, "enemy")
+			effect.emit(e.pos, building.pos, "spear" if e.kind == "lancer" else "enemy")
 		return
 	if (chase and to_hero <= reach) or (not chase and e.pos.length() < 2.05 + reach):
 		if e.cooldown <= 0:
-			e.cooldown = 0.75
+			if e.kind == "runner":
+				e.fuse = 0.67
+				return
+			e.cooldown = 1.24 if e.kind == "lancer" else 0.75
 			if chase and invulnerable <= 0:
 				hero_hp -= damage
 				invulnerable = 0.38
-				effect.emit(e.pos, hero, "enemy")
+				effect.emit(e.pos, hero, "spear" if e.kind == "lancer" else "enemy")
 			elif not chase:
 				hearth_hp -= damage
-				effect.emit(e.pos, Vector2.ZERO, "enemy")
+				effect.emit(e.pos, Vector2.ZERO, "spear" if e.kind == "lancer" else "enemy")
 		return
-	e.pos += direction * speed * dt
+	var side := direction.orthogonal()
+	var steer := 0.0
+	for other: Dictionary in enemies:
+		if other.id == e.id or other.hp <= 0:
+			continue
+		var apart: Vector2 = e.pos - other.pos
+		var space := 2.0 if e.kind == "boss" or other.kind == "boss" else 1.5
+		if apart.length_squared() >= space * space:
+			continue
+		var lateral := apart.dot(side)
+		var sign_side := signf(lateral) if absf(lateral) > 0.06 else (1.0 if e.id > other.id else -1.0)
+		steer += sign_side * (1.0 - apart.length() / space)
+	var step := (direction + side * clampf(steer, -1.0, 1.0)).normalized() * speed * dt
+	var next: Vector2 = e.pos + step
+	if absf(next.x - river(next.y)) < 1.6:
+		next.y = clampf(next.y, -1.15, 1.15)
+	e.pos = next
+
+func detonate(e: Dictionary) -> void:
+	var point: Vector2 = e.pos
+	if point.distance_to(hero) <= 2.85 and invulnerable <= 0:
+		hero_hp -= 12.0
+		invulnerable = 0.38
+	if point.length() <= 4.0:
+		hearth_hp -= 12.0
+	for b: Dictionary in buildings.values():
+		var span: int = CONFIG.data.buildings[b.kind].span
+		var half_width := CELL * span * 0.5
+		var edge := ((point - Vector2(b.pos)).abs() - Vector2.ONE * half_width).max(Vector2.ZERO)
+		if b.hp > 0 and edge.length() <= 2.4:
+			b.hp -= 12.0
+	e.hp = 0.0
+	effect.emit(point, point, "blast")

@@ -1,7 +1,7 @@
 [gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://outpost.gd" id="1"]
-[ext_resource type="Script" path="res://outpost_camera.gd" id="2"]
+[ext_resource type="Script" path="res://camera_rig.gd" id="2"]
 [ext_resource type="Script" path="res://outpost_audio.gd" id="3"]
 
 [sub_resource type="StandardMaterial3D" id="RangeInk"]

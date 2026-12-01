@@ -2,7 +2,9 @@
 
 ## Godot 桌面版
 
-桌面工程入口为 `godot/outpost.tscn`。以根目录 `ART_BIBLE.md` 中的暗黑绘本、手绘材质和雕塑式 3D 为准。当前资产制作与验收进度见 `CODEX_HANDOFF.md`。镜头改动应使用同一游戏状态拍摄三个俯角，检查视线遮挡并验证屏幕拾取能回到原来的世界格。
+桌面工程入口为 `godot/outpost.tscn`。英雄、敌人、工事和林地采用根目录 `ART_BIBLE.md` 规定的精致低多边形 3D。默认镜头正北、向下 42°。修改镜头后验证三个预设的投影方向、遮挡和地面拾取。
+
+交付时运行 `python scripts/sync-control-scripts.py` 并以 `--check` 核对显眼目录 `00_控制脚本_可直接复制/`。在回复里指出玩家、相机和相关控制脚本的本地路径，推送后核对 GitHub 分支提交。
 
 制作角色、工事、交互和关卡时，先按 `docs/local_reference_study.md` 定位六个本地示例中的对应实现。优先使用已有可适配资源，直接采用的文件及其授权记录在 `assets/source/third_party.md`。
 

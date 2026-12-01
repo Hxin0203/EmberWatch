@@ -12,9 +12,5 @@ shader_parameter/size = 1.09
 script = ExtResource("1")
 focus_material = SubResource("FocusInk")
 
-[node name="Marker" type="Label3D" parent="."]
-position = Vector3(0, 1.47, 0)
-billboard = 1
-pixel_size = 0.008
-font_size = 44
-outline_size = 12
+[node name="PromptAnchor" type="Marker3D" parent="."]
+position = Vector3(0, 1.55, 0)

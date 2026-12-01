@@ -49,6 +49,9 @@ func review() -> void:
 		# Godot's input dispatch so the HUD can consume the click before gameplay.
 		var point: Vector2 = Vector2(ANCHOR) * game.state.CELL + Vector2(0.85, -0.82)
 		await point_at(game.camera, point)
+		var grid_ink: ShaderMaterial = game.grid.material_override
+		check(game.grid.visible and point.distance_to(grid_ink.get_shader_parameter("pointer_xz")) < 0.05,
+			"grid fade follows the pointer inside the selected cell")
 		var center: Vector2 = game.state.center(ANCHOR, 2)
 		check(game.coverage.visible and game.coverage.position.is_equal_approx(game.art.at(center, 0.08))
 			and is_equal_approx(game.coverage.scale.x, 10.0),
@@ -119,22 +122,40 @@ func point_at(camera: Camera3D, xz: Vector2) -> void:
 func check_exploration_focus() -> void:
 	var game = OUTPOST.instantiate()
 	field.add_child(game)
-	game.set_physics_process(false)
 	await press_key(KEY_ENTER)
 	var index: int = game.state.sites.find_custom(func(site: Dictionary) -> bool: return site.kind == "altar")
 	var altar = game.site_nodes[index]
 	var mesh: MeshInstance3D = altar.find_children("*", "MeshInstance3D", false, false)[0]
 	var original := mesh.material_override
-	game.state.hero = game.state.sites[index].pos + Vector2(1.42, -1.02)
+	var approach: Vector2 = game.state.sites[index].pos + Vector2(1.42, -1.02)
+	check(not game.ui.interaction.visible and altar.find_children("*", "Label3D", true, false).is_empty(),
+		"no floating labels or prompts from a distant site")
+	game.state.hero = approach
 	game.camera.snap_to(game.state.hero)
 	await create_timer(0.45).timeout
-	check(game.focused_site == altar and mesh.material_overlay == altar.focus_material
-		and altar.marker.no_depth_test and game.ui.hint.text.contains(altar.marker.text), "E hint, outline and label refer to the same site")
-	await capture_if_requested("focus_altar")
+	check(game.focused_site == altar and mesh.material_overlay == altar.focus_material and game.ui.interaction.visible
+		and game.ui.interaction_action.text == altar.action_text and game.ui.interaction_detail.text.contains("15"),
+		"focused altar shows its action, cost and outline")
 	await press_key(KEY_E)
-	check(game.focused_site == null and not altar.visible and not altar.marker.no_depth_test
-		and mesh.material_override == original and mesh.material_overlay == null, "depleted site drops its outline and restores label depth")
+	await create_timer(0.15).timeout
+	check(game.ui.interaction_key.fraction > 0 and game.ui.interaction_key.fraction < 1
+		and game.state.pack.z == 0 and game.state.hero_hp == 100, "collect ring advances before spending health or receiving items")
+	await capture_if_requested("focus_altar")
 	game.state.hero = Vector2(0, 4)
+	await create_timer(0.55).timeout
+	check(game.focused_site == null and game.gathering_site == null and not game.ui.interaction.visible
+		and game.state.pack.z == 0 and game.state.hero_hp == 100, "leaving before ring completion cancels the exchange")
+	game.state.hero = approach
+	await process_frame
+	await press_key(KEY_E)
+	await press_key(KEY_E)
+	await create_timer(0.68).timeout
+	check(game.focused_site == null and not altar.visible and not game.ui.interaction.visible
+		and mesh.material_override == original and mesh.material_overlay == null, "depleted site drops its prompt and outline")
+	check(game.state.pack.z == 2 and game.ui.vitals.current == Vector2(210, 85),
+		"double tap spends health and awards two samples exactly once; HUD reflects that cost")
+	game.state.hero = Vector2(0, 4)
+	await process_frame
 	await press_key(KEY_E)
 	var voice: AudioStreamPlayer = game.audio.players.get("bank")
 	check(voice != null and voice.stream == game.audio.SAMPLES.bank and game.state.samples == 2,

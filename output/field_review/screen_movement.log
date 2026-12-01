@@ -1,0 +1,28 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 610.62 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 4060
+
+pitch=42 off_center=false key=D direction_error_deg=0.0000 displacement_px=36.94
+pitch=42 off_center=false key=S direction_error_deg=0.0000 displacement_px=25.43
+pitch=42 off_center=false key=A direction_error_deg=0.0000 displacement_px=41.55
+pitch=42 off_center=false key=W direction_error_deg=0.0000 displacement_px=29.49
+pitch=42 off_center=true key=D direction_error_deg=0.0000 displacement_px=60.02
+pitch=42 off_center=true key=S direction_error_deg=0.0000 displacement_px=47.17
+pitch=42 off_center=true key=A direction_error_deg=0.0000 displacement_px=60.02
+pitch=42 off_center=true key=W direction_error_deg=0.0000 displacement_px=44.32
+pitch=35 off_center=false key=D direction_error_deg=0.0000 displacement_px=41.21
+pitch=35 off_center=false key=S direction_error_deg=0.0001 displacement_px=26.61
+pitch=35 off_center=false key=A direction_error_deg=0.0000 displacement_px=41.21
+pitch=35 off_center=false key=W direction_error_deg=0.0001 displacement_px=25.36
+pitch=35 off_center=true key=D direction_error_deg=0.0001 displacement_px=56.52
+pitch=35 off_center=true key=S direction_error_deg=0.0001 displacement_px=36.02
+pitch=35 off_center=true key=A direction_error_deg=0.0001 displacement_px=56.52
+pitch=35 off_center=true key=W direction_error_deg=0.0002 displacement_px=33.77
+pitch=50 off_center=false key=D direction_error_deg=0.0003 displacement_px=41.78
+pitch=50 off_center=false key=S direction_error_deg=0.0001 displacement_px=34.84
+pitch=50 off_center=false key=A direction_error_deg=0.0000 displacement_px=41.76
+pitch=50 off_center=false key=W direction_error_deg=0.0001 displacement_px=33.53
+pitch=50 off_center=true key=D direction_error_deg=0.0000 displacement_px=55.62
+pitch=50 off_center=true key=S direction_error_deg=0.0001 displacement_px=45.93
+pitch=50 off_center=true key=A direction_error_deg=0.0001 displacement_px=55.62
+pitch=50 off_center=true key=W direction_error_deg=0.0000 displacement_px=43.69
+movement_cases=24 max_error_deg=0.0003 between_tick_frames=18 advancing_between_ticks=18 largest_backstep_m=0.000000 vsync_mode=1 interpolation=true

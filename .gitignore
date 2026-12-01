@@ -6,6 +6,7 @@ dist/
 art/.generation-*/
 /output/*
 !/output/camera/
+!/output/field_review/
 !/output/playwright/
 /output/playwright/*
 !/output/playwright/verify_*.png

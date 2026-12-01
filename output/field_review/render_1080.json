@@ -1,0 +1,81 @@
+{
+	"crowded_wave": {
+		"buildings": 9,
+		"initially_in_view": 30,
+		"peak_draw_calls": 149,
+		"sample_frames": 339,
+		"starting_enemies": 30
+	},
+	"engine": "4.7.2-stable (official)",
+	"failures": [],
+	"frames": {
+		"border_check": {
+			"corner_rays_checked": 48,
+			"draw_calls_last_frame": 58,
+			"hero_xz": [
+				25.9517478942871,
+				-25.992166519165
+			],
+			"live_enemies": 0,
+			"phase": "DAY",
+			"visible_enemy_species": []
+		},
+		"day_camp": {
+			"draw_calls_last_frame": 73,
+			"hero_xz": [
+				-3.59999990463257,
+				3.20000004768372
+			],
+			"live_enemies": 0,
+			"phase": "DAY",
+			"visible_enemy_species": []
+		},
+		"dusk_mist": {
+			"draw_calls_last_frame": 71,
+			"hero_xz": [
+				-6.5,
+				4.80000019073486
+			],
+			"live_enemies": 0,
+			"phase": "DUSK",
+			"visible_enemy_species": []
+		},
+		"night_3d_enemies": {
+			"arrow_age_ticks": 7,
+			"draw_calls_last_frame": 70,
+			"framed_species": [
+				"brute",
+				"lancer",
+				"shade",
+				"runner"
+			],
+			"hero_xz": [
+				-3.40000009536743,
+				1.89999997615814
+			],
+			"live_enemies": 6,
+			"phase": "NIGHT",
+			"visible_enemy_species": [
+				"brute",
+				"lancer",
+				"shade",
+				"runner"
+			]
+		}
+	},
+	"gpu": "NVIDIA GeForce RTX 4060",
+	"night_arrows": 21,
+	"night_live_samples": 1678,
+	"night_p95_draw_calls": 80,
+	"night_p95_frame_ms": 10.08,
+	"night_peak_draw_calls": 82,
+	"physics_hz": 60,
+	"physics_interpolation": true,
+	"renderer": "gl_compatibility",
+	"resolution": [
+		1920,
+		1080
+	],
+	"seed": 1947,
+	"vsync_mode": 1
+}
